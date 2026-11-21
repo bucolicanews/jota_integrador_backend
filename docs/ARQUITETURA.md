@@ -58,6 +58,35 @@ Plataforma (Jota)
 
 Regra fundamental: nenhum registro de domínio existe sem `empresa_id`, e nenhuma `empresa` existe sem `contador_id` (exceto operação feita pelo Dev Admin, que é auditada como tal, nunca como "sem tenant").
 
+## Módulo de emissão de NFS-e (ADN)
+
+`src/emissao-nfse/` — diferente de `src/notas-servico/` (que só INGERE NFS-e de terceiro). Este módulo monta, assina e transmite o DPS (Declaração de Prestação de Serviços) da própria empresa pro Ambiente de Dados Nacional (ADN, Sistema Nacional NFS-e/RFB).
+
+```
+emitir-nfse.usecase.ts (saga)
+  1. valida Modo B (certificado_proprio) + inscrição municipal/código município
+  2. reserva número gapless (RPC obter_proximo_numero_rps, série configurável por empresa)
+  3. monta XML do DPS (dominio/montar-xml-dps.ts)
+  4. assina XML-DSig com o certificado da EMPRESA (infraestrutura/assinador-xml-dps.service.ts, xml-crypto)
+  5. consulta preço configurável (precos_servicos, SUPER_ADMIN define; 0 = grátis)
+  6. debita crédito se preço > 0 (mesmo padrão RPC de debitar_creditos)
+  7. transmite à Sefin Nacional (infraestrutura/adn-transmissor.client.ts, mTLS com o cert da empresa)
+  8. SÍNCRONO: resposta já traz a NFS-e definitiva ou os erros -- sem protocolo/polling
+  9. estorna crédito se a transmissão falhar; persiste + audita nos dois casos
+```
+
+v1 só atende empresa em Modo B -- Modo A (procuração SERPRO) fica de fora até confirmar se a procuração Integra Contador cobre o ADN (são sistemas de autorização possivelmente distintos, RFB vs SERPRO).
+
+**Confirmado contra o manual oficial "Manual dos Contribuintes - Emissor Público Nacional"** (gov.br/nfse, lido em 2026-11-21): `POST /nfse` (emissão síncrona), `GET /nfse/{chaveAcesso}` (consulta), `POST/GET /nfse/{chaveAcesso}/eventos` (API de eventos genérica), `GET /dps/{id}` (formato do identificador: cMun(7)+tpInsc(1)+inscriçãoFederal(14, CPF completa com 000)+serie(5)+núm.DPS(15), igual ao que `montarIdDps` já implementava). Substituição é AUTOMÁTICA do lado do ADN: o DPS novo leva `infDPS/subst/chSubstda` (chave da nota antiga) + `cMotivo`, e a Sefin Nacional gera o cancelamento por substituição sozinha -- `SubstituirNfseUseCase` nunca chama cancelamento manual antes de emitir (corrigido 2026-11-21, versão anterior fazia cancelar-depois-emitir, que estava errado).
+
+**Pendências bloqueantes antes de produção real** (comentários `PENDÊNCIA BLOQUEANTE` no código, mesmo princípio do catálogo SERPRO -- nunca confiar em payload sem confirmar contra fonte oficial/trial):
+- Schema COMPLETO do DPS/infDPS ainda não lido byte a byte do XSD oficial (`NFSe-ESQUEMAS_XSD-v1.01`/`ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe`, gov.br/nfse) -- um SDK PHP real (Rainzart/nfse-nacional) mostra campos que o builder atual NÃO tem (`regTrib`/regime tributário do prestador, `tpImunidade`, `tpRetISSQN` em vez do `issqn.pAliq/vISS` simplificado usado aqui). Gap conhecido, não corrigido às cegas -- próximo passo é abrir o XLSX oficial, não acumular mais suposição de SDK de terceiro.
+- Catálogo completo de `cMotivo` do evento de cancelamento (e101101) ainda incompleto -- só "01 = Erro na Emissão" confirmado pro cancelamento puro (motivos de `subst`/substituição já têm catálogo completo: 01 a 05 + 99).
+- Algoritmo de assinatura (RSA-SHA256/C14N) assumido, não confirmado campo a campo.
+- Nada disso foi testado contra homologação real (`homolog.sefin.nfse.gov.br`) -- confirmação documental não substitui teste de ponta a ponta.
+
+Validar tudo isso contra o ambiente de homologação oficial antes de habilitar `ADN_AMBIENTE=producao`.
+
 ## Camadas (Clean Architecture)
 
 Separar sempre:

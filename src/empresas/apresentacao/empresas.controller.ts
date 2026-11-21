@@ -118,6 +118,9 @@ export class EmpresasController {
       tipoPessoa: dto.tipoPessoa,
       crc: dto.crc,
       apuracaoIbsCbsHibrida: dto.apuracaoIbsCbsHibrida,
+      inscricaoMunicipal: dto.inscricaoMunicipal,
+      codigoMunicipio: dto.codigoMunicipio,
+      cnaePrincipal: dto.cnaePrincipal,
     });
     return { ok: true };
   }

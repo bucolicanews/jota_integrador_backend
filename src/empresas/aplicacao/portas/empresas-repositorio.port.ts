@@ -15,6 +15,11 @@ export interface Empresa {
   /** "Simples Híbrido" -- só tem efeito quando regimeTributario='simples_nacional'. Apura CBS/IBS à parte (débito das vendas menos crédito das compras, não-cumulativo, igual lucro presumido) em vez de deixar embutido no DAS único. Usado pelo painel de Apuração Tributária, nunca pelo módulo DAS (DAS continua igual pro resto). */
   apuracaoIbsCbsHibrida: boolean;
   modoAcessoSerpro: ModoAcessoSerpro;
+  /** Inscrição municipal do prestador -- obrigatória pra emitir NFS-e (módulo emissao-nfse), null até cadastrada. */
+  inscricaoMunicipal: string | null;
+  /** Código IBGE do município (7 dígitos) -- usado em infNFSe/@Id e no DPS. */
+  codigoMunicipio: string | null;
+  cnaePrincipal: string | null;
   status: StatusEmpresa;
   bloqueado: boolean;
   /** Nome do plano de crédito SERPRO ativo -- só populado em `listarPorContador` (Carteira de Empresas), null nos demais métodos. */
@@ -48,6 +53,9 @@ export interface DadosAtualizacaoEmpresa {
   tipoPessoa?: TipoPessoaEmpresa;
   crc?: string | null;
   apuracaoIbsCbsHibrida?: boolean;
+  inscricaoMunicipal?: string | null;
+  codigoMunicipio?: string | null;
+  cnaePrincipal?: string | null;
 }
 
 export interface EmpresasRepositorioPort {

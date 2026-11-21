@@ -20,6 +20,9 @@ interface LinhaEmpresa {
   regime_tributario: RegimeTributario | null;
   apuracao_ibs_cbs_hibrida: boolean;
   modo_acesso_serpro: ModoAcessoSerpro;
+  inscricao_municipal: string | null;
+  codigo_municipio: string | null;
+  cnae_principal: string | null;
   status: StatusEmpresa;
   bloqueado: boolean;
   pagbank_account_id: string | null;
@@ -28,7 +31,7 @@ interface LinhaEmpresa {
 }
 
 const COLUNAS_SELECT =
-  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id';
+  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id';
 
 @Injectable()
 export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
@@ -232,6 +235,9 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     if (dados.tipoPessoa !== undefined) campos.tipo_pessoa = dados.tipoPessoa;
     if (dados.crc !== undefined) campos.crc = dados.crc;
     if (dados.apuracaoIbsCbsHibrida !== undefined) campos.apuracao_ibs_cbs_hibrida = dados.apuracaoIbsCbsHibrida;
+    if (dados.inscricaoMunicipal !== undefined) campos.inscricao_municipal = dados.inscricaoMunicipal;
+    if (dados.codigoMunicipio !== undefined) campos.codigo_municipio = dados.codigoMunicipio;
+    if (dados.cnaePrincipal !== undefined) campos.cnae_principal = dados.cnaePrincipal;
 
     const { error } = await this.supabase.admin.from('empresas').update(campos).eq('id', id);
 
@@ -310,6 +316,9 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       regimeTributario: linha.regime_tributario,
       apuracaoIbsCbsHibrida: linha.apuracao_ibs_cbs_hibrida,
       modoAcessoSerpro: linha.modo_acesso_serpro,
+      inscricaoMunicipal: linha.inscricao_municipal,
+      codigoMunicipio: linha.codigo_municipio,
+      cnaePrincipal: linha.cnae_principal,
       status: linha.status,
       bloqueado: linha.bloqueado,
       planoNome: null,

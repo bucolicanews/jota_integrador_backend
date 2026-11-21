@@ -20,6 +20,11 @@ coverage/
 .env
 .env.*
 .env_*
+
+# Pilha Supabase isolada de teste (porta +100 da pilha de dev) -- gerada por
+# scripts/setup-test-db.js, nunca versionada (migrations é link pro supabase/migrations
+# real, config.toml é derivado). Rodar o script de novo recria em qualquer máquina.
+/supabase-test/
 !.env.example
 *.pem
 *.key

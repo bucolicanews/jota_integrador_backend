@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import { REGIMES_TRIBUTARIOS, RegimeTributario, TipoPessoaEmpresa } from '../../dominio/empresa';
 
 export class AtualizarEmpresaDto {
@@ -32,4 +32,21 @@ export class AtualizarEmpresaDto {
   @IsOptional()
   @IsBoolean()
   apuracaoIbsCbsHibrida?: boolean;
+
+  // Dados fiscais exigidos pra emissão de NFS-e (módulo emissao-nfse) -- opcionais aqui
+  // porque nem toda empresa emite NFS-e, gate real fica no usecase de emissão.
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  inscricaoMunicipal?: string | null;
+
+  // Código IBGE do município, sempre 7 dígitos (padrão usado em infNFSe/@Id e no DPS).
+  @IsOptional()
+  @Matches(/^\d{7}$/, { message: 'codigoMunicipio deve ter 7 dígitos (código IBGE)' })
+  codigoMunicipio?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  cnaePrincipal?: string | null;
 }

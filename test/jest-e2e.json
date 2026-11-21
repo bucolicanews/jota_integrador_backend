@@ -1,0 +1,10 @@
+{
+  "rootDir": ".",
+  "testRegex": ".*\\.e2e-spec\\.ts$",
+  "transform": { "^.+\\.(t|j)s$": "ts-jest" },
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "testEnvironment": "node",
+  "transformIgnorePatterns": ["node_modules/(?!(@nestjs/schedule)/)"],
+  "setupFiles": ["dotenv/config"],
+  "testTimeout": 30000
+}

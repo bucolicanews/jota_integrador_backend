@@ -102,6 +102,28 @@ Sem Stripe Connect aqui — a Jota é a única recebedora, é cobrança direta (
 
 ---
 
+## 4.1 Emissão de NFS-e (ADN) — módulo `src/emissao-nfse/`
+
+Diferente de `documentos_fiscais`/`notas_servico` (ingestão de nota de terceiro) — aqui a empresa EMITE a própria NFS-e. v1 só Modo B (ver `docs/ARQUITETURA.md`). Migrations `20261121000001` a `20261121000004`.
+
+`empresas` ganhou `inscricao_municipal, codigo_municipio` (IBGE, 7 dígitos), `cnae_principal`.
+
+### `empresa_servicos_fiscais`
+`id, empresa_id` (FK), `codigo_tributacao_nacional` (cTribNac/LC116), `descricao, aliquota_iss, ativo, criado_em` — catálogo de serviços que a empresa presta; cada código tem alíquota de ISS própria.
+
+### `series_rps_dps`
+`id, empresa_id` (FK), `serie, proximo_numero, ativo, criado_em` — numeração GAPLESS multi-série (decisão do usuário, não série única). Avançada só via RPC `obter_proximo_numero_rps(empresa_id, serie)` (lock de linha, mesmo padrão de `debitar_creditos`), nunca por UPDATE direto.
+
+### `precos_servicos`
+`id, servico_codigo` (ex: `EMISSAO_NFSE`), `quantidade_creditos, ativo, atualizado_por` (FK `usuarios`), `atualizado_em` — preço em CRÉDITO (não R$) configurável pelo SUPER_ADMIN em runtime; `quantidade_creditos = 0` = serviço grátis. Sem coluna de tenant (config global da plataforma).
+
+### `notas_fiscais_emitidas`
+`id, empresa_id` (FK), `serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao` (`emitida`|`falha_transmissao`|`cancelada`|`substituida`), `xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao` (jsonb), `tomador_cnpj, tomador_cpf, tomador_nome, codigo_tributacao_nacional, valor_servico, valor_iss, nfse_substituta_id` (auto-FK), `criado_em`.
+
+`chave_acesso`/`numero_nfse`/`xml_nfse_ref` só populados quando `situacao='emitida'` -- transmissão à Sefin Nacional é SÍNCRONA (resposta já traz a NFS-e definitiva ou os erros, nunca protocolo pra consultar depois), por isso não existe tabela de "pendente de processamento".
+
+---
+
 ## 5. Caixa Postal
 
 ### `mensagens_caixa_postal`

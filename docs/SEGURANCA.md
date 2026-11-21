@@ -40,6 +40,16 @@ Certificado (Jota, único — ou empresa, individual) → Criptografia (AES-256)
 - Rotação suportada nos dois modos sem downtime, sem deixar versão antiga acessível após a troca.
 - Certificado nunca sai do cofre em texto puro para logs, mensagens de erro, filas (Redis) ou webhooks.
 
+## 1.1 Assinatura XML-DSig e emissão de NFS-e (ADN) — primeiro uso real do cofre pra assinar
+
+`src/emissao-nfse/` (módulo de EMISSÃO, diferente de `notas-servico/` que só ingere) é o PRIMEIRO lugar do sistema que usa o certificado do cofre pra assinar XML (XML-DSig), não só autenticar REST (mTLS, §1/§3). Risco equivalente ao do cofre original -- mesma seção, mesmo nível de cautela:
+
+- v1 só atende empresa em Modo B (certificado próprio) -- nunca assinar DPS usando o certificado da Jota (Modo A) em nome de uma empresa, mesma regra de isolamento do §1 aplicada a assinatura, não só autenticação.
+- Chave privada extraída do `.pfx`/`.p12` (via `node-forge`, mesma lib já usada em `certificado.ts`) só existe em memória durante a assinatura (`AssinadorXmlDpsService`) -- nunca persistida, logada, ou enviada a lugar nenhum fora do processo de assinatura.
+- Transmissão ao ADN (`AdnTransmissorClient`) usa mTLS com o MESMO certificado que assinou o XML -- "quem tem o `.pfx` emite", sem OAuth/token adicional. Isso eleva o certificado de empresa (Modo B) de "credencial de consulta" pra "credencial de emissão fiscal com efeito tributário real" -- vazamento tem consequência mais grave que antes (nota fiscal fraudulenta em nome da empresa, não só leitura indevida de dado).
+- **Endpoints, payload e algoritmo de assinatura (RSA-SHA256/C14N) do ADN NÃO estão confirmados contra o manual oficial** (marcado como `PENDÊNCIA BLOQUEANTE` nos arquivos `infraestrutura/adn-transmissor.client.ts`, `infraestrutura/assinador-xml-dps.service.ts`, `dominio/montar-xml-dps.ts`, `dominio/evento-cancelamento.ts`) -- nunca habilitar `ADN_AMBIENTE=producao`/`producao_restrita` sem validar contra o ambiente de homologação oficial primeiro, mesma regra já seguida pro catálogo SERPRO (nunca confiar em payload sem confirmar contra fonte oficial/trial antes de produção).
+- Preço de emissão (`precos_servicos`) e débito de crédito seguem a mesma regra de atomicidade do §6 -- débito e transmissão nunca ficam dessincronizados (saga com estorno automático se a transmissão falhar).
+
 ## 2. Procuração eletrônica por empresa (Modo A) — mecanismo de isolamento desse modo
 
 Para empresas no Modo A, **quem autoriza ou não o acesso é a procuração eletrônica**, não algo que o nosso sistema emite. A Jota não pode consultar `contribuinte` nenhum sem procuração ativa outorgada por aquela empresa.
@@ -136,3 +146,5 @@ A IA nunca deve, no contexto do jota_integrador_backend:
 - Criar PaymentIntent de honorário (§7) sem validar antes que a empresa pertence à carteira do contador que está cobrando.
 - Aceitar `application_fee_amount`/percentual de comissão vindo do frontend — sempre calculado no backend.
 - Guardar `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET` em tabela do banco — só `.env`/Secret Manager, mesmo que o padrão de outro projeto do ecossistema faça diferente.
+- Habilitar `ADN_AMBIENTE=producao`/`producao_restrita` (emissão de NFS-e, §1.1) sem antes validar contra homologação oficial — os endpoints/payload hoje são levantamento de fontes de integradores, não leitura confirmada do manual oficial.
+- Assinar DPS de uma empresa em Modo A com o certificado da Jota, ou assumir que qualquer empresa pode emitir NFS-e sem checar `modo_acesso_serpro='certificado_proprio'` primeiro.
