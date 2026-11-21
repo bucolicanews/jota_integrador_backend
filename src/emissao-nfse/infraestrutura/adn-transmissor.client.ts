@@ -16,11 +16,27 @@ type AmbienteAdn = 'homologacao' | 'producao_restrita' | 'producao';
  * independentes (resumo de integração + issue pública de implementação): POST
  * `https://sefin.nfse.gov.br/SefinNacional/nfse` com `{"dpsXmlGZipB64": "<assinado+gzip+
  * base64>"}`, resposta síncrona com `nfseXmlGZipB64` (sucesso) ou `{"erros":[...]}` (falha).
- * Homologação usa host/path diferente (`homolog.sefin.nfse.gov.br/nfse`, sem o prefixo
- * `/SefinNacional`). NUNCA habilitar `producao`/`producao_restrita` sem antes validar contra
- * homologação com um DPS real e comparar byte a byte com o Swagger oficial
+ * `homologacao`/`homolog.sefin.nfse.gov.br` NÃO EXISTE -- CONFIRMADO 2026-11-21 (DNS real:
+ * `getaddrinfo ENOTFOUND homolog.sefin.nfse.gov.br`, chamada real com certificado válido).
+ * Ambiente de teste real é "produção restrita" (`producao_restrita`,
+ * `sefin.producaorestrita.nfse.gov.br`, resolve e é citado no manual oficial como "destinada
+ * a testes por municípios conveniados") -- usar sempre esse pra qualquer teste, nunca
+ * `homologacao` (mantido no type só pra não quebrar quem já setou essa string, mas é
+ * essencialmente morto). NUNCA habilitar `producao` sem antes validar DPS real contra
+ * `producao_restrita` e comparar byte a byte com o Swagger oficial
  * (`adn.producaorestrita.nfse.gov.br/contribuintes/docs`, mencionado nas fontes mas não
  * acessado ainda).
+ *
+ * PENDÊNCIA BLOQUEANTE REAL (testado 2026-11-21 contra `producao_restrita` com certificado
+ * ICP-Brasil A1 válido, CNPJ real): TCP conecta normal (`Test-NetConnection` confirma
+ * `TcpTestSucceeded: True` na porta 443), mas o handshake TLS/mTLS do Node trava
+ * (`connect ETIMEDOUT`) -- parece drop silencioso do servidor pra certificado não
+ * credenciado, não bug deste client. Achado: existe processo de CREDENCIAMENTO PRÉVIO
+ * obrigatório via sistema "SEFIN Solicitações" (tipo de solicitação "ACESSO AO EMISSOR
+ * NACIONAL" -- produção restrita e produção são credenciamentos separados), feito com
+ * login gov.br (Prata/Ouro) ou o próprio certificado e-CNPJ em
+ * `nfse.gov.br/EmissorNacional/Login`. Sem isso, nenhuma chamada deste client funciona,
+ * mesmo com DPS/assinatura/payload 100% corretos -- não é algo que mais código resolve.
  */
 const BASE_POR_AMBIENTE: Record<AmbienteAdn, { hostname: string; path: string }> = {
   homologacao: { hostname: 'homolog.sefin.nfse.gov.br', path: '/nfse' },
@@ -73,7 +89,7 @@ export class AdnTransmissorClient {
     const { arquivo, senha } = await this.cofreCertificados.recuperar(refs.arquivoRef, refs.senhaRef);
 
     const dpsXmlGZipB64 = gzipSync(Buffer.from(xmlAssinado, 'utf8')).toString('base64');
-    const ambiente = (this.config.get<string>('ADN_AMBIENTE') as AmbienteAdn | undefined) ?? 'homologacao';
+    const ambiente = (this.config.get<string>('ADN_AMBIENTE') as AmbienteAdn | undefined) ?? 'producao_restrita';
     const { hostname, path } = BASE_POR_AMBIENTE[ambiente];
     const corpoRequisicao = JSON.stringify({ dpsXmlGZipB64 });
 
@@ -106,7 +122,7 @@ export class AdnTransmissorClient {
     }
     const { arquivo, senha } = await this.cofreCertificados.recuperar(refs.arquivoRef, refs.senhaRef);
 
-    const ambiente = (this.config.get<string>('ADN_AMBIENTE') as AmbienteAdn | undefined) ?? 'homologacao';
+    const ambiente = (this.config.get<string>('ADN_AMBIENTE') as AmbienteAdn | undefined) ?? 'producao_restrita';
     const pedidoRegistroEventoXmlGZipB64 = gzipSync(Buffer.from(xmlEventoAssinado, 'utf8')).toString('base64');
     const corpoRequisicao = JSON.stringify({ pedidoRegistroEventoXmlGZipB64 });
 

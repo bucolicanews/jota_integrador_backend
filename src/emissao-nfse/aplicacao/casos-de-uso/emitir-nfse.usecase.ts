@@ -88,7 +88,7 @@ export class EmitirNfseUseCase {
     // o resto da saga falhar (ver comentário de obter_proximo_numero_rps na migration).
     const numeroDps = await this.seriesRepositorio.obterProximoNumero(entrada.empresaId, entrada.serie);
 
-    const ambienteAdn = this.config.get<string>('ADN_AMBIENTE') ?? 'homologacao';
+    const ambienteAdn = this.config.get<string>('ADN_AMBIENTE') ?? 'producao_restrita';
     const dpsMontado = montarXmlDps({
       empresaId: entrada.empresaId,
       serie: entrada.serie,

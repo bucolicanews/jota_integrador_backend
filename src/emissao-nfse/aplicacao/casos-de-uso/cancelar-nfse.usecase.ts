@@ -41,7 +41,7 @@ export class CancelarNfseUseCase {
       throw new NotFoundException('Empresa não encontrada');
     }
 
-    const ambienteAdn = this.config.get<string>('ADN_AMBIENTE') ?? 'homologacao';
+    const ambienteAdn = this.config.get<string>('ADN_AMBIENTE') ?? 'producao_restrita';
     const evento = montarXmlEventoCancelamento({
       chaveAcesso: nota.chaveAcesso,
       cnpjAutor: empresa.cnpj,
