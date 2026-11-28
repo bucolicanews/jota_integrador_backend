@@ -2,7 +2,7 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DadosNovaNotaFiscalEmitida, NotaFiscalEmitida, SituacaoNotaFiscalEmitida } from '../dominio/nota-fiscal-emitida';
 import { ErroTransmissaoDps } from '../dominio/resultado-transmissao-dps';
-import { DadosResultadoTransmissao, NotasFiscaisEmitidasRepositorioPort } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
+import { DadosEdicaoRascunho, DadosResultadoTransmissao, NotasFiscaisEmitidasRepositorioPort } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
 
 interface LinhaNotaFiscalEmitida {
   id: string;
@@ -128,6 +128,44 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
 
     if (error || !data) {
       throw new InternalServerErrorException(`Falha ao registrar resultado da transmissão: ${error?.message}`);
+    }
+    return this.mapear(data as LinhaNotaFiscalEmitida);
+  }
+
+  async atualizarRascunho(id: string, dados: DadosEdicaoRascunho): Promise<NotaFiscalEmitida> {
+    const { data, error } = await this.supabase.admin
+      .from('notas_fiscais_emitidas')
+      .update({
+        id_dps: dados.idDps,
+        xml_dps_assinado_ref: dados.xmlDpsAssinadoRef,
+        situacao: 'rascunho',
+        chave_acesso: null,
+        numero_nfse: null,
+        xml_nfse_ref: null,
+        erros_transmissao: null,
+        tomador_cnpj: dados.tomadorCnpj,
+        tomador_cpf: dados.tomadorCpf,
+        tomador_nome: dados.tomadorNome,
+        tomador_cliente_id: dados.tomadorClienteId,
+        tomador_email: dados.tomadorEmail,
+        tomador_cep: dados.tomadorCep,
+        tomador_endereco: dados.tomadorEndereco,
+        tomador_numero: dados.tomadorNumero,
+        tomador_complemento: dados.tomadorComplemento,
+        tomador_bairro: dados.tomadorBairro,
+        tomador_cidade: dados.tomadorCidade,
+        tomador_estado: dados.tomadorEstado,
+        codigo_tributacao_nacional: dados.codigoTributacaoNacional,
+        data_competencia: dados.dataCompetencia,
+        valor_servico: dados.valorServico,
+        valor_iss: dados.valorIss,
+      })
+      .eq('id', id)
+      .select(COLUNAS_SELECT)
+      .single();
+
+    if (error || !data) {
+      throw new InternalServerErrorException(`Falha ao atualizar rascunho de NFS-e: ${error?.message}`);
     }
     return this.mapear(data as LinhaNotaFiscalEmitida);
   }

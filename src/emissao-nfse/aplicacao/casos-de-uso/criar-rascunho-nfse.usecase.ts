@@ -6,6 +6,7 @@ import { montarXmlDps } from '../../dominio/montar-xml-dps';
 import { NotaFiscalEmitida } from '../../dominio/nota-fiscal-emitida';
 import { AssinadorXmlDpsService } from '../../infraestrutura/assinador-xml-dps.service';
 import { StorageNfseEmitidaService } from '../../infraestrutura/storage-nfse-emitida.service';
+import { resolverTomador } from './resolver-tomador.helper';
 import {
   EMPRESA_SERVICOS_FISCAIS_REPOSITORIO,
   EmpresaServicosFiscaisRepositorioPort,
@@ -70,42 +71,7 @@ export class CriarRascunhoNfseUseCase {
       throw new BadRequestException(`Serviço fiscal "${entrada.codigoTributacaoNacional}" não cadastrado pra esta empresa`);
     }
 
-    // Tomador do cadastro de Clientes sobrepõe os campos digitados -- snapshot do cadastro
-    // no momento da emissão, nunca referência viva (endereço do cliente pode mudar depois).
-    let tomador = { cnpj: entrada.tomadorCnpj, cpf: entrada.tomadorCpf, nome: entrada.tomadorNome };
-    let tomadorSnapshotEndereco: {
-      email: string | null;
-      cep: string | null;
-      endereco: string | null;
-      numero: string | null;
-      complemento: string | null;
-      bairro: string | null;
-      cidade: string | null;
-      estado: string | null;
-    } = { email: null, cep: null, endereco: null, numero: null, complemento: null, bairro: null, cidade: null, estado: null };
-
-    if (entrada.tomadorClienteId) {
-      const cliente = await this.clientesRepositorio.obterPorId(entrada.tomadorClienteId);
-      if (!cliente || cliente.empresaId !== entrada.empresaId) {
-        throw new BadRequestException('Cliente (tomador) não encontrado');
-      }
-      const digitosDocumento = (cliente.documento ?? '').replace(/\D/g, '');
-      tomador = {
-        cnpj: digitosDocumento.length === 14 ? digitosDocumento : null,
-        cpf: digitosDocumento.length === 11 ? digitosDocumento : null,
-        nome: cliente.razaoSocial || cliente.nome,
-      };
-      tomadorSnapshotEndereco = {
-        email: cliente.email,
-        cep: cliente.cep,
-        endereco: cliente.endereco,
-        numero: cliente.numero,
-        complemento: cliente.complemento,
-        bairro: cliente.bairro,
-        cidade: cliente.cidade,
-        estado: cliente.estado,
-      };
-    }
+    const { tomador, snapshotEndereco: tomadorSnapshotEndereco } = await resolverTomador(this.clientesRepositorio, entrada.empresaId, entrada);
 
     // Gapless -- reservado ANTES de montar/assinar, nunca reaproveitado mesmo se o resto
     // da criação do rascunho falhar (ver comentário de obter_proximo_numero_rps na migration).

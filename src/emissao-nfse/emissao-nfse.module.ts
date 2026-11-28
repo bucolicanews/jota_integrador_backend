@@ -8,6 +8,7 @@ import { CadastrarServicoFiscalUseCase } from './aplicacao/casos-de-uso/cadastra
 import { CancelarNfseUseCase } from './aplicacao/casos-de-uso/cancelar-nfse.usecase';
 import { CriarRascunhoNfseUseCase } from './aplicacao/casos-de-uso/criar-rascunho-nfse.usecase';
 import { CriarSerieUseCase } from './aplicacao/casos-de-uso/criar-serie.usecase';
+import { EditarRascunhoNfseUseCase } from './aplicacao/casos-de-uso/editar-rascunho-nfse.usecase';
 import { GerarDanfseNfseEmitidaUseCase } from './aplicacao/casos-de-uso/gerar-danfse-nfse-emitida.usecase';
 import { ListarNfseEmitidasUseCase } from './aplicacao/casos-de-uso/listar-nfse-emitidas.usecase';
 import { ListarServicosFiscaisUseCase } from './aplicacao/casos-de-uso/listar-servicos-fiscais.usecase';
@@ -50,6 +51,7 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
     AdnTransmissorClient,
     StorageNfseEmitidaService,
     CriarRascunhoNfseUseCase,
+    EditarRascunhoNfseUseCase,
     TransmitirNfseUseCase,
     CancelarNfseUseCase,
     SubstituirNfseUseCase,
