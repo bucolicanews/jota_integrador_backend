@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CertificadosModule } from '../certificados/certificados.module';
+import { ClientesModule } from '../clientes/clientes.module';
 import { CreditosModule } from '../creditos/creditos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { GeradorDanfseClient } from '../notas-servico/infraestrutura/gerador-danfse.client';
@@ -35,7 +36,7 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
   // CertificadosModule exporta CERTIFICADOS_REPOSITORIO (buscarRefsAtivoPorEmpresa) --
   // CofreCertificadosService não precisa de import, CofreModule é @Global(). CreditosModule
   // exporta CREDITOS_REPOSITORIO/EstornarCreditosUseCase/ObterPrecoServicoUseCase.
-  imports: [EmpresasModule, CertificadosModule, CreditosModule],
+  imports: [EmpresasModule, CertificadosModule, CreditosModule, ClientesModule],
   controllers: [EmpresaServicosFiscaisController, SeriesRpsDpsController, EmissaoNfseController],
   providers: [
     { provide: EMPRESA_SERVICOS_FISCAIS_REPOSITORIO, useClass: EmpresaServicosFiscaisRepositorioSupabase },

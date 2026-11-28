@@ -77,6 +77,8 @@ export interface DadosNovoRecebimento {
 
 export interface FiltroContasReceber {
   status?: StatusContaReceber;
+  /** Usado pelo relatório de impressão de NFS-e pendente pra mostrar a forma de pagamento/parcelamento vinculada, sem o módulo de emissão de NFS-e depender do de contas a receber (acoplamento fica só no frontend). */
+  notaFiscalEmitidaId?: string;
 }
 
 export interface ContasReceberRepositorioPort {

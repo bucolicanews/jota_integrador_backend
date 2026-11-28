@@ -101,8 +101,10 @@ export class ContasReceberRepositorioSupabase implements ContasReceberRepositori
     const { data, error } = await this.supabase.admin.from('contas_receber').select(COLUNAS_CONTA).eq('empresa_id', empresaId).order('data_emissao', { ascending: false });
     if (error) throw new InternalServerErrorException(`Falha ao listar contas a receber: ${error.message}`);
 
-    const contas = await this.montarContasComParcelas(data as LinhaConta[]);
-    return filtro?.status ? contas.filter((c) => c.status === filtro.status) : contas;
+    let contas = await this.montarContasComParcelas(data as LinhaConta[]);
+    if (filtro?.status) contas = contas.filter((c) => c.status === filtro.status);
+    if (filtro?.notaFiscalEmitidaId) contas = contas.filter((c) => c.notaFiscalEmitidaId === filtro.notaFiscalEmitidaId);
+    return contas;
   }
 
   async obterPorId(id: string): Promise<ContaReceber | null> {

@@ -1,9 +1,16 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Min, ValidateIf } from 'class-validator';
+import { IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Min, ValidateIf } from 'class-validator';
 
 export class EmitirNfseDto {
   @IsString()
   @IsNotEmpty()
   serie: string;
+
+  // Tomador do cadastro de Clientes -- usecase busca CNPJ/CPF/nome/endereço de lá (snapshot
+  // na nota) e ignora tomadorCnpj/tomadorCpf/tomadorNome abaixo quando presente. Omitir pra
+  // tomador ocasional sem cadastro (digitado à mão nos campos abaixo).
+  @IsOptional()
+  @IsUUID()
+  tomadorClienteId?: string;
 
   @IsString()
   @IsNotEmpty()

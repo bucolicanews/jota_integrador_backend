@@ -91,6 +91,7 @@ export class EmissaoNfseController {
       tomadorCnpj: dto.tomadorCnpj ?? null,
       tomadorCpf: dto.tomadorCpf ?? null,
       tomadorNome: dto.tomadorNome ?? null,
+      tomadorClienteId: dto.tomadorClienteId ?? null,
     });
   }
 
@@ -139,6 +140,7 @@ export class EmissaoNfseController {
       tomadorCnpj: dto.tomadorCnpj ?? null,
       tomadorCpf: dto.tomadorCpf ?? null,
       tomadorNome: dto.tomadorNome ?? null,
+      tomadorClienteId: dto.tomadorClienteId ?? null,
     });
   }
 

@@ -43,11 +43,12 @@ export class ContasAReceberController {
   async listar(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
     @Query('status') status: ContaReceber['status'] | undefined,
+    @Query('notaFiscalEmitidaId') notaFiscalEmitidaId: string | undefined,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<ContaReceber[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.listarContasReceber.executar(empresaId, status ? { status } : undefined);
+    return this.listarContasReceber.executar(empresaId, status || notaFiscalEmitidaId ? { status, notaFiscalEmitidaId } : undefined);
   }
 
   @Get(':id')

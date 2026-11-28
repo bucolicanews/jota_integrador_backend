@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { montarXmlDps } from '../../dominio/montar-xml-dps';
 import { NotaFiscalEmitida } from '../../dominio/nota-fiscal-emitida';
@@ -24,6 +25,8 @@ export interface CriarRascunhoNfseEntrada {
   tomadorCnpj: string | null;
   tomadorCpf: string | null;
   tomadorNome: string | null;
+  /** Se presente, sobrepõe tomadorCnpj/tomadorCpf/tomadorNome com o que estiver cadastrado em Clientes (snapshot). */
+  tomadorClienteId?: string | null;
   /** Presente só quando este rascunho SUBSTITUI uma NFS-e anterior -- ver SubstituirNfseUseCase. */
   substituicao?: { notaAntigaId: string; chaveNfseSubstituida: string; codigoMotivo: string; descricaoMotivo?: string };
 }
@@ -39,6 +42,7 @@ export interface CriarRascunhoNfseEntrada {
 export class CriarRascunhoNfseUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
+    @Inject(CLIENTES_REPOSITORIO) private readonly clientesRepositorio: ClientesRepositorioPort,
     @Inject(EMPRESA_SERVICOS_FISCAIS_REPOSITORIO) private readonly servicosFiscaisRepositorio: EmpresaServicosFiscaisRepositorioPort,
     @Inject(SERIES_NUMERACAO_REPOSITORIO) private readonly seriesRepositorio: SeriesNumeracaoRepositorioPort,
     @Inject(NOTAS_FISCAIS_EMITIDAS_REPOSITORIO) private readonly notasEmitidasRepositorio: NotasFiscaisEmitidasRepositorioPort,
@@ -66,6 +70,43 @@ export class CriarRascunhoNfseUseCase {
       throw new BadRequestException(`Serviço fiscal "${entrada.codigoTributacaoNacional}" não cadastrado pra esta empresa`);
     }
 
+    // Tomador do cadastro de Clientes sobrepõe os campos digitados -- snapshot do cadastro
+    // no momento da emissão, nunca referência viva (endereço do cliente pode mudar depois).
+    let tomador = { cnpj: entrada.tomadorCnpj, cpf: entrada.tomadorCpf, nome: entrada.tomadorNome };
+    let tomadorSnapshotEndereco: {
+      email: string | null;
+      cep: string | null;
+      endereco: string | null;
+      numero: string | null;
+      complemento: string | null;
+      bairro: string | null;
+      cidade: string | null;
+      estado: string | null;
+    } = { email: null, cep: null, endereco: null, numero: null, complemento: null, bairro: null, cidade: null, estado: null };
+
+    if (entrada.tomadorClienteId) {
+      const cliente = await this.clientesRepositorio.obterPorId(entrada.tomadorClienteId);
+      if (!cliente || cliente.empresaId !== entrada.empresaId) {
+        throw new BadRequestException('Cliente (tomador) não encontrado');
+      }
+      const digitosDocumento = (cliente.documento ?? '').replace(/\D/g, '');
+      tomador = {
+        cnpj: digitosDocumento.length === 14 ? digitosDocumento : null,
+        cpf: digitosDocumento.length === 11 ? digitosDocumento : null,
+        nome: cliente.razaoSocial || cliente.nome,
+      };
+      tomadorSnapshotEndereco = {
+        email: cliente.email,
+        cep: cliente.cep,
+        endereco: cliente.endereco,
+        numero: cliente.numero,
+        complemento: cliente.complemento,
+        bairro: cliente.bairro,
+        cidade: cliente.cidade,
+        estado: cliente.estado,
+      };
+    }
+
     // Gapless -- reservado ANTES de montar/assinar, nunca reaproveitado mesmo se o resto
     // da criação do rascunho falhar (ver comentário de obter_proximo_numero_rps na migration).
     const numeroDps = await this.seriesRepositorio.obterProximoNumero(entrada.empresaId, entrada.serie);
@@ -86,7 +127,7 @@ export class CriarRascunhoNfseUseCase {
           regimeEspecialTributacao: empresa.regimeEspecialTributacao ?? '0',
           regimeApuracaoSimplesNacional: empresa.regimeApuracaoSimplesNacional,
         },
-        tomador: { cnpj: entrada.tomadorCnpj, cpf: entrada.tomadorCpf, nome: entrada.tomadorNome },
+        tomador,
         substituicao: entrada.substituicao,
         servico: {
           codigoTributacaoNacional: servicoFiscal.codigoTributacaoNacional,
@@ -119,9 +160,18 @@ export class CriarRascunhoNfseUseCase {
       xmlDpsAssinadoRef,
       xmlNfseRef: null,
       errosTransmissao: null,
-      tomadorCnpj: entrada.tomadorCnpj,
-      tomadorCpf: entrada.tomadorCpf,
-      tomadorNome: entrada.tomadorNome,
+      tomadorCnpj: tomador.cnpj,
+      tomadorCpf: tomador.cpf,
+      tomadorNome: tomador.nome,
+      tomadorClienteId: entrada.tomadorClienteId ?? null,
+      tomadorEmail: tomadorSnapshotEndereco.email,
+      tomadorCep: tomadorSnapshotEndereco.cep,
+      tomadorEndereco: tomadorSnapshotEndereco.endereco,
+      tomadorNumero: tomadorSnapshotEndereco.numero,
+      tomadorComplemento: tomadorSnapshotEndereco.complemento,
+      tomadorBairro: tomadorSnapshotEndereco.bairro,
+      tomadorCidade: tomadorSnapshotEndereco.cidade,
+      tomadorEstado: tomadorSnapshotEndereco.estado,
       codigoTributacaoNacional: servicoFiscal.codigoTributacaoNacional,
       dataCompetencia: entrada.dataCompetencia,
       valorServico: entrada.valorServico,

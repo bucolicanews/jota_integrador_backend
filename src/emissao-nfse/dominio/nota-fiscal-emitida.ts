@@ -32,6 +32,16 @@ export interface NotaFiscalEmitida {
   tomadorCnpj: string | null;
   tomadorCpf: string | null;
   tomadorNome: string | null;
+  /** Presente quando o tomador foi escolhido do cadastro de Clientes (não digitado à mão) -- os campos abaixo são SNAPSHOT do cliente nesse momento, nunca referência viva (endereço do cliente pode mudar depois, a nota continua refletindo o que valia na emissão). */
+  tomadorClienteId: string | null;
+  tomadorEmail: string | null;
+  tomadorCep: string | null;
+  tomadorEndereco: string | null;
+  tomadorNumero: string | null;
+  tomadorComplemento: string | null;
+  tomadorBairro: string | null;
+  tomadorCidade: string | null;
+  tomadorEstado: string | null;
   codigoTributacaoNacional: string;
   dataCompetencia: string;
   valorServico: number;
@@ -56,6 +66,15 @@ export interface DadosNovaNotaFiscalEmitida {
   tomadorCnpj: string | null;
   tomadorCpf: string | null;
   tomadorNome: string | null;
+  tomadorClienteId: string | null;
+  tomadorEmail: string | null;
+  tomadorCep: string | null;
+  tomadorEndereco: string | null;
+  tomadorNumero: string | null;
+  tomadorComplemento: string | null;
+  tomadorBairro: string | null;
+  tomadorCidade: string | null;
+  tomadorEstado: string | null;
   codigoTributacaoNacional: string;
   dataCompetencia: string;
   valorServico: number;

@@ -19,6 +19,15 @@ interface LinhaNotaFiscalEmitida {
   tomador_cnpj: string | null;
   tomador_cpf: string | null;
   tomador_nome: string | null;
+  tomador_cliente_id: string | null;
+  tomador_email: string | null;
+  tomador_cep: string | null;
+  tomador_endereco: string | null;
+  tomador_numero: string | null;
+  tomador_complemento: string | null;
+  tomador_bairro: string | null;
+  tomador_cidade: string | null;
+  tomador_estado: string | null;
   codigo_tributacao_nacional: string;
   data_competencia: string;
   valor_servico: number;
@@ -29,7 +38,7 @@ interface LinhaNotaFiscalEmitida {
 }
 
 const COLUNAS_SELECT =
-  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, codigo_tributacao_nacional, data_competencia, valor_servico, valor_iss, nfse_substituta_id, substitui_nfse_emitida_id, criado_em';
+  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, tomador_cliente_id, tomador_email, tomador_cep, tomador_endereco, tomador_numero, tomador_complemento, tomador_bairro, tomador_cidade, tomador_estado, codigo_tributacao_nacional, data_competencia, valor_servico, valor_iss, nfse_substituta_id, substitui_nfse_emitida_id, criado_em';
 
 @Injectable()
 export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmitidasRepositorioPort {
@@ -52,6 +61,15 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
         tomador_cnpj: dados.tomadorCnpj,
         tomador_cpf: dados.tomadorCpf,
         tomador_nome: dados.tomadorNome,
+        tomador_cliente_id: dados.tomadorClienteId,
+        tomador_email: dados.tomadorEmail,
+        tomador_cep: dados.tomadorCep,
+        tomador_endereco: dados.tomadorEndereco,
+        tomador_numero: dados.tomadorNumero,
+        tomador_complemento: dados.tomadorComplemento,
+        tomador_bairro: dados.tomadorBairro,
+        tomador_cidade: dados.tomadorCidade,
+        tomador_estado: dados.tomadorEstado,
         codigo_tributacao_nacional: dados.codigoTributacaoNacional,
         data_competencia: dados.dataCompetencia,
         valor_servico: dados.valorServico,
@@ -141,6 +159,15 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
       tomadorCnpj: linha.tomador_cnpj,
       tomadorCpf: linha.tomador_cpf,
       tomadorNome: linha.tomador_nome,
+      tomadorClienteId: linha.tomador_cliente_id,
+      tomadorEmail: linha.tomador_email,
+      tomadorCep: linha.tomador_cep,
+      tomadorEndereco: linha.tomador_endereco,
+      tomadorNumero: linha.tomador_numero,
+      tomadorComplemento: linha.tomador_complemento,
+      tomadorBairro: linha.tomador_bairro,
+      tomadorCidade: linha.tomador_cidade,
+      tomadorEstado: linha.tomador_estado,
       codigoTributacaoNacional: linha.codigo_tributacao_nacional,
       dataCompetencia: linha.data_competencia,
       valorServico: linha.valor_servico,
