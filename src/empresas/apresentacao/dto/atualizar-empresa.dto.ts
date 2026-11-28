@@ -1,5 +1,13 @@
 import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import { REGIMES_TRIBUTARIOS, RegimeTributario, TipoPessoaEmpresa } from '../../dominio/empresa';
+import {
+  REGIMES_APURACAO_SIMPLES_NACIONAL,
+  REGIMES_ESPECIAIS_TRIBUTACAO,
+  REGIMES_TRIBUTARIOS,
+  RegimeApuracaoSimplesNacional,
+  RegimeEspecialTributacao,
+  RegimeTributario,
+  TipoPessoaEmpresa,
+} from '../../dominio/empresa';
 
 export class AtualizarEmpresaDto {
   @IsOptional()
@@ -49,4 +57,15 @@ export class AtualizarEmpresaDto {
   @IsString()
   @MaxLength(10)
   cnaePrincipal?: string | null;
+
+  // DPS/infDPS/prest/regTrib/regEspTrib -- catálogo fechado do XSD oficial (ver dominio/empresa.ts).
+  @IsOptional()
+  @IsIn(REGIMES_ESPECIAIS_TRIBUTACAO)
+  regimeEspecialTributacao?: RegimeEspecialTributacao | null;
+
+  // DPS/infDPS/prest/regTrib/regApTribSN -- só se aplica dentro do Simples Nacional, validação de
+  // compatibilidade com regimeTributario fica pro usecase (DTO não sabe o regime atual da empresa).
+  @IsOptional()
+  @IsIn(REGIMES_APURACAO_SIMPLES_NACIONAL)
+  regimeApuracaoSimplesNacional?: RegimeApuracaoSimplesNacional | null;
 }

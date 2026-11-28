@@ -2,7 +2,7 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DadosNovaNotaFiscalEmitida, NotaFiscalEmitida, SituacaoNotaFiscalEmitida } from '../dominio/nota-fiscal-emitida';
 import { ErroTransmissaoDps } from '../dominio/resultado-transmissao-dps';
-import { NotasFiscaisEmitidasRepositorioPort } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
+import { DadosResultadoTransmissao, NotasFiscaisEmitidasRepositorioPort } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
 
 interface LinhaNotaFiscalEmitida {
   id: string;
@@ -20,14 +20,16 @@ interface LinhaNotaFiscalEmitida {
   tomador_cpf: string | null;
   tomador_nome: string | null;
   codigo_tributacao_nacional: string;
+  data_competencia: string;
   valor_servico: number;
   valor_iss: number;
   nfse_substituta_id: string | null;
+  substitui_nfse_emitida_id: string | null;
   criado_em: string;
 }
 
 const COLUNAS_SELECT =
-  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, codigo_tributacao_nacional, valor_servico, valor_iss, nfse_substituta_id, criado_em';
+  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, codigo_tributacao_nacional, data_competencia, valor_servico, valor_iss, nfse_substituta_id, substitui_nfse_emitida_id, criado_em';
 
 @Injectable()
 export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmitidasRepositorioPort {
@@ -51,8 +53,10 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
         tomador_cpf: dados.tomadorCpf,
         tomador_nome: dados.tomadorNome,
         codigo_tributacao_nacional: dados.codigoTributacaoNacional,
+        data_competencia: dados.dataCompetencia,
         valor_servico: dados.valorServico,
         valor_iss: dados.valorIss,
+        substitui_nfse_emitida_id: dados.substituiNfseEmitidaId,
       })
       .select(COLUNAS_SELECT)
       .single();
@@ -90,6 +94,26 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
     return (data as LinhaNotaFiscalEmitida[]).map((linha) => this.mapear(linha));
   }
 
+  async registrarResultadoTransmissao(id: string, dados: DadosResultadoTransmissao): Promise<NotaFiscalEmitida> {
+    const { data, error } = await this.supabase.admin
+      .from('notas_fiscais_emitidas')
+      .update({
+        situacao: dados.situacao,
+        chave_acesso: dados.chaveAcesso,
+        numero_nfse: dados.numeroNfse,
+        xml_nfse_ref: dados.xmlNfseRef,
+        erros_transmissao: dados.errosTransmissao,
+      })
+      .eq('id', id)
+      .select(COLUNAS_SELECT)
+      .single();
+
+    if (error || !data) {
+      throw new InternalServerErrorException(`Falha ao registrar resultado da transmissão: ${error?.message}`);
+    }
+    return this.mapear(data as LinhaNotaFiscalEmitida);
+  }
+
   async marcarCanceladaOuSubstituida(id: string, situacao: 'cancelada' | 'substituida', nfseSubstitutaId: string | null): Promise<void> {
     const { error } = await this.supabase.admin
       .from('notas_fiscais_emitidas')
@@ -118,9 +142,11 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
       tomadorCpf: linha.tomador_cpf,
       tomadorNome: linha.tomador_nome,
       codigoTributacaoNacional: linha.codigo_tributacao_nacional,
+      dataCompetencia: linha.data_competencia,
       valorServico: linha.valor_servico,
       valorIss: linha.valor_iss,
       nfseSubstitutaId: linha.nfse_substituta_id,
+      substituiNfseEmitidaId: linha.substitui_nfse_emitida_id,
       criadoEm: linha.criado_em,
     };
   }

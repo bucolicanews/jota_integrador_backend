@@ -2,12 +2,16 @@ import { XMLBuilder } from 'fast-xml-parser';
 
 const builder = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: '@_', format: false });
 
+/** Catálogo de `cMotivo` do evento e101101 (cancelamento) -- CONFIRMADO byte a byte contra o XSD oficial (`tiposEventos_v1.01.xsd`/`TE101101`). */
+export type CodigoMotivoCancelamento = '1' | '2' | '9';
+
 export interface DadosEventoCancelamento {
   chaveAcesso: string;
   cnpjAutor: string;
   nPedRegEvento: number;
-  /** Código de motivo (e101101/cMotivo) -- só "1 = Erro na Emissão" confirmado até 2026-11-21, ver pendência abaixo. */
-  codigoMotivo: string;
+  /** e101101/cMotivo -- CONFIRMADO: 1=Erro na Emissão, 2=Serviço não Prestado, 9=Outros. */
+  codigoMotivo: CodigoMotivoCancelamento;
+  /** e101101/xMotivo -- OBRIGATÓRIO no XSD pra todo cMotivo, não só pra "9". */
   descricaoMotivo: string;
   tpAmb: '1' | '2';
 }
@@ -18,18 +22,31 @@ export interface EventoCancelamentoMontado {
 }
 
 /**
- * PENDÊNCIA BLOQUEANTE (Fase 8, ver plano): estrutura levantada em fórum de integradores
- * (forum.nfsebrasil.com.br, 2026-11-21), NÃO confirmada contra o manual/XSD oficial:
- * `pedRegEvento/infPedReg` com `tpAmb, verAplic, dhEvento, CNPJAutor, chNFSe, nPedRegEvento,
- * e101101/xDesc/cMotivo/xMotivo`. `@Id` do `infPedReg` NÃO tem formato de concatenação
- * confirmado em nenhuma fonte vista -- usa aqui um esquema análogo ao do DPS ("PEV"+chave+
- * sequencial) só pra ter ALGUM valor estável e referenciável pela assinatura XML-DSig;
- * validar contra o XSD oficial (`ANEXO_II-SEFIN_ADN-PedRegEvt_EVT`) antes de qualquer
- * cancelamento real. Catálogo de `cMotivo` incompleto -- só "1" confirmado, resto seria
- * invenção; por isso o código fica como parâmetro livre, nunca com um enum fechado aqui.
+ * Estrutura de `pedRegEvento/infPedReg` CONFIRMADA byte a byte contra o XSD oficial
+ * (gov.br/nfse/.../documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.01-20260209.zip,
+ * lido em 2026-11-28 -- `pedRegEvento_v1.01.xsd`/`tiposEventos_v1.01.xsd`: `TCInfPedReg`,
+ * `TE101101`). Sequência de campos (`tpAmb, verAplic, dhEvento, CNPJAutor, chNFSe,
+ * nPedRegEvento, e101101{xDesc,cMotivo,xMotivo}`) já estava certa; o que estava ERRADO foi
+ * o formato do `@Id`.
+ *
+ * `infPedReg/@Id` (TSIdPedRegEvt, `tiposSimples_v1.01.xsd`): prefixo `"PRE"` + 56 dígitos =
+ * chave de acesso da NFS-e (50 dígitos) + tipo do evento (6 dígitos, ex. "101101") -- SEM
+ * `nPedRegEvento` concatenado nesse Id específico (ele só aparece como elemento
+ * `nPedRegEvento` dentro do `infPedReg`, e no `TSIdEvento` do elemento raiz `evento`, que
+ * este módulo ainda não monta -- ver pendência abaixo). Formato anterior
+ * (`"PEV"+chave+nPedRegEvento`) estava errado em 3 pontos: prefixo, dígitos do tipo de
+ * evento ausentes, e position do nPedRegEvento.
+ *
+ * PENDÊNCIA (não bloqueante pra assinatura/transmissão, só pro elemento raiz opcional
+ * `evento`): o XSD também define um elemento `evento` (TCEvento) que ENVELOPA o
+ * `pedRegEvento` com seu próprio `@Id` (`TSIdEvento` = "EVT"+chave(50)+tipoEvento(6)+
+ * nPedRegEvento(3), 59 dígitos) -- este código monta e assina só o `pedRegEvento` solto,
+ * igual já fazia antes; confirmar contra o ambiente real se a Sefin Nacional exige esse
+ * envelope no POST de transmissão de evento ou só no retorno/consulta.
  */
 export function montarXmlEventoCancelamento(dados: DadosEventoCancelamento): EventoCancelamentoMontado {
-  const idPedRegEvento = `PEV${dados.chaveAcesso}${String(dados.nPedRegEvento).padStart(2, '0')}`;
+  const tipoEvento = '101101';
+  const idPedRegEvento = `PRE${dados.chaveAcesso}${tipoEvento}`;
 
   const objeto = {
     pedRegEvento: {

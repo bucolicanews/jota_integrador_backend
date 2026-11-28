@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { ConfigService } from '@nestjs/config';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
-import { montarXmlEventoCancelamento } from '../../dominio/evento-cancelamento';
+import { CodigoMotivoCancelamento, montarXmlEventoCancelamento } from '../../dominio/evento-cancelamento';
 import { AdnTransmissorClient } from '../../infraestrutura/adn-transmissor.client';
 import { AssinadorXmlDpsService } from '../../infraestrutura/assinador-xml-dps.service';
 import { NOTAS_FISCAIS_EMITIDAS_REPOSITORIO, NotasFiscaisEmitidasRepositorioPort } from '../portas/notas-fiscais-emitidas-repositorio.port';
@@ -24,7 +24,13 @@ export class CancelarNfseUseCase {
     private readonly config: ConfigService,
   ) {}
 
-  async executar(notaId: string, empresaId: string, motivo: string, usuarioId: string): Promise<void> {
+  async executar(
+    notaId: string,
+    empresaId: string,
+    codigoMotivo: CodigoMotivoCancelamento,
+    motivo: string,
+    usuarioId: string,
+  ): Promise<void> {
     const nota = await this.notasEmitidasRepositorio.buscarPorId(notaId, empresaId);
     if (!nota) {
       throw new NotFoundException('NFS-e emitida não encontrada');
@@ -46,7 +52,7 @@ export class CancelarNfseUseCase {
       chaveAcesso: nota.chaveAcesso,
       cnpjAutor: empresa.cnpj,
       nPedRegEvento: 1,
-      codigoMotivo: '1',
+      codigoMotivo,
       descricaoMotivo: motivo,
       tpAmb: ambienteAdn === 'producao' ? '1' : '2',
     });

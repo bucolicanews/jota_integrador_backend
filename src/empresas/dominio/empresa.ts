@@ -26,6 +26,19 @@ export const REGIMES_TRIBUTARIOS: RegimeTributario[] = [
   'lucro_arbitrado',
 ];
 
+// DPS/infDPS/prest/regTrib/regEspTrib -- catálogo oficial confirmado no XSD
+// (tiposComplexos_v1.01.xsd/TCRegTrib, gov.br/nfse). Default '0' (Nenhum) pra empresa que
+// nunca cadastrou nada diferente -- obrigatório transmitir, mas a grande maioria das
+// empresas-cliente não se encaixa em nenhum regime especial de verdade.
+export type RegimeEspecialTributacao = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '9';
+export const REGIMES_ESPECIAIS_TRIBUTACAO: RegimeEspecialTributacao[] = ['0', '1', '2', '3', '4', '5', '6', '9'];
+
+// DPS/infDPS/prest/regTrib/regApTribSN -- só faz sentido quando regimeTributario=
+// 'simples_nacional' E a empresa ultrapassou sublimite/limite do Simples (minoria dos
+// casos) -- por isso fica null na maioria das empresas, mesmo as optantes.
+export type RegimeApuracaoSimplesNacional = '1' | '2' | '3';
+export const REGIMES_APURACAO_SIMPLES_NACIONAL: RegimeApuracaoSimplesNacional[] = ['1', '2', '3'];
+
 // "Simples Híbrido" NÃO é um regime novo -- é uma eleição de empresa que já é
 // regimeTributario='simples_nacional' continuar normal pro DAS/anexos, mas apurar CBS/IBS
 // separadamente (débito das vendas menos crédito das compras, não-cumulativo), igual lucro

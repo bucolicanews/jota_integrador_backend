@@ -15,10 +15,12 @@ import { ListarRecebimentosParcelaUseCase } from '../aplicacao/casos-de-uso/list
 import { ObterContaReceberUseCase } from '../aplicacao/casos-de-uso/obter-conta-receber.usecase';
 import { RegistrarRecebimentoUseCase } from '../aplicacao/casos-de-uso/registrar-recebimento.usecase';
 import { RelancarLancamentoContaReceberUseCase } from '../aplicacao/casos-de-uso/relancar-lancamento-conta-receber.usecase';
+import { VincularNotaFiscalEmitidaUseCase } from '../aplicacao/casos-de-uso/vincular-nota-fiscal-emitida.usecase';
 import { ContaReceber, RecebimentoContaReceber } from '../aplicacao/portas/contas-receber-repositorio.port';
 import { CriarContaReceberDto } from './dto/criar-conta-receber.dto';
 import { EstornarRecebimentoDto } from './dto/estornar-recebimento.dto';
 import { RegistrarRecebimentoDto } from './dto/registrar-recebimento.dto';
+import { VincularNotaFiscalEmitidaDto } from './dto/vincular-nota-fiscal-emitida.dto';
 
 @Controller('empresas/:empresaId/contas-a-receber')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard)
@@ -33,6 +35,7 @@ export class ContasAReceberController {
     private readonly estornarRecebimento: EstornarRecebimentoUseCase,
     private readonly listarRecebimentosParcela: ListarRecebimentosParcelaUseCase,
     private readonly relancarLancamento: RelancarLancamentoContaReceberUseCase,
+    private readonly vincularNotaFiscalEmitida: VincularNotaFiscalEmitidaUseCase,
   ) {}
 
   @Get()
@@ -111,6 +114,20 @@ export class ContasAReceberController {
     this.exigirPosseDeContador(usuarioAtual, empresa);
     const lancamentoId = await this.relancarLancamento.executar(id, empresaId, usuarioAtual.id);
     return { lancamentoId };
+  }
+
+  @Post(':id/vincular-nfse')
+  @ExigirPermissao('contas_a_receber:editar')
+  async vincularNfseRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VincularNotaFiscalEmitidaDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosseDeContador(usuarioAtual, empresa);
+    await this.vincularNotaFiscalEmitida.executar(id, empresaId, dto.notaFiscalEmitidaId, usuarioAtual.id);
+    return { ok: true };
   }
 
   @Post('parcelas/:parcelaId/recebimentos')

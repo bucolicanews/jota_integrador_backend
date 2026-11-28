@@ -24,6 +24,7 @@ interface LinhaConta {
   cancelada: boolean;
   criado_por: string;
   criado_em: string;
+  nota_fiscal_emitida_id: string | null;
 }
 
 interface LinhaParcela {
@@ -49,7 +50,8 @@ interface LinhaRecebimento {
   criado_em: string;
 }
 
-const COLUNAS_CONTA = 'id, empresa_id, cliente_id, cliente_nome, descricao, valor_total, data_emissao, conta_patrimonial_id, conta_resultado_id, cancelada, criado_por, criado_em';
+const COLUNAS_CONTA =
+  'id, empresa_id, cliente_id, cliente_nome, descricao, valor_total, data_emissao, conta_patrimonial_id, conta_resultado_id, cancelada, criado_por, criado_em, nota_fiscal_emitida_id';
 const COLUNAS_PARCELA = 'id, conta_receber_id, empresa_id, numero_parcela, valor_parcela, data_vencimento, cancelada';
 const COLUNAS_RECEBIMENTO = 'id, parcela_id, empresa_id, conta_bancaria_id, valor_recebido, data_recebimento, lancamento_id, estornado, criado_por, criado_em';
 
@@ -114,6 +116,11 @@ export class ContasReceberRepositorioSupabase implements ContasReceberRepositori
   async cancelar(id: string): Promise<void> {
     const { error } = await this.supabase.admin.from('contas_receber').update({ cancelada: true }).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao cancelar conta a receber: ${error.message}`);
+  }
+
+  async vincularNotaFiscalEmitida(id: string, notaFiscalEmitidaId: string): Promise<void> {
+    const { error } = await this.supabase.admin.from('contas_receber').update({ nota_fiscal_emitida_id: notaFiscalEmitidaId }).eq('id', id);
+    if (error) throw new InternalServerErrorException(`Falha ao vincular NFS-e à conta a receber: ${error.message}`);
   }
 
   async atualizarContasContabeis(id: string, contaPatrimonialId: string, contaResultadoId: string): Promise<void> {
@@ -216,6 +223,7 @@ export class ContasReceberRepositorioSupabase implements ContasReceberRepositori
         valorRecebido,
         status: calcularStatus(Number(linha.valor_total), valorRecebido, linha.cancelada),
         temLancamentoAtivo: contasComLancamentoAtivo.has(linha.id),
+        notaFiscalEmitidaId: linha.nota_fiscal_emitida_id,
         parcelas: parcelasDaConta,
       };
     });

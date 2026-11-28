@@ -23,6 +23,8 @@ interface LinhaEmpresa {
   inscricao_municipal: string | null;
   codigo_municipio: string | null;
   cnae_principal: string | null;
+  regime_especial_tributacao: string | null;
+  regime_apuracao_simples_nacional: string | null;
   status: StatusEmpresa;
   bloqueado: boolean;
   pagbank_account_id: string | null;
@@ -31,7 +33,7 @@ interface LinhaEmpresa {
 }
 
 const COLUNAS_SELECT =
-  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id';
+  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id';
 
 @Injectable()
 export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
@@ -238,6 +240,8 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     if (dados.inscricaoMunicipal !== undefined) campos.inscricao_municipal = dados.inscricaoMunicipal;
     if (dados.codigoMunicipio !== undefined) campos.codigo_municipio = dados.codigoMunicipio;
     if (dados.cnaePrincipal !== undefined) campos.cnae_principal = dados.cnaePrincipal;
+    if (dados.regimeEspecialTributacao !== undefined) campos.regime_especial_tributacao = dados.regimeEspecialTributacao;
+    if (dados.regimeApuracaoSimplesNacional !== undefined) campos.regime_apuracao_simples_nacional = dados.regimeApuracaoSimplesNacional;
 
     const { error } = await this.supabase.admin.from('empresas').update(campos).eq('id', id);
 
@@ -319,6 +323,8 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       inscricaoMunicipal: linha.inscricao_municipal,
       codigoMunicipio: linha.codigo_municipio,
       cnaePrincipal: linha.cnae_principal,
+      regimeEspecialTributacao: linha.regime_especial_tributacao,
+      regimeApuracaoSimplesNacional: linha.regime_apuracao_simples_nacional,
       status: linha.status,
       bloqueado: linha.bloqueado,
       planoNome: null,

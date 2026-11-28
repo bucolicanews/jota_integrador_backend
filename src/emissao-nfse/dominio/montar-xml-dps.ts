@@ -1,4 +1,5 @@
 import { XMLBuilder } from 'fast-xml-parser';
+import { RegimeTributario } from '../../empresas/dominio/empresa';
 import { DadosEmissaoDps, DpsMontado } from './dps';
 
 const builder = new XMLBuilder({ ignoreAttributes: false, attributeNamePrefix: '@_', format: false });
@@ -9,9 +10,8 @@ function somenteDigitos(valor: string): string {
 
 /**
  * infDPS/@Id -- "DPS"+cMun(7)+tpInsc(1: 1=CPF,2=CNPJ)+inscriçãoFederal(14, CPF com zero à
- * esquerda)+serie(5)+nDPS(15), 45 posições. Confirmado via busca ao manual oficial (padrão
- * "DPS"+cMunEmi+tpInscFed+cpfCnpjEmitente+serieDPS+numeroDPS) -- NÃO lido byte a byte no XSD
- * baixado ainda, validar antes de transmitir contra produção real.
+ * esquerda)+serie(5)+nDPS(15), 45 posições. CONFIRMADO byte a byte contra o XSD oficial
+ * (TSIdDPS, `tiposSimples_v1.01.xsd`: pattern `DPS[0-9]{42}`, 7+1+14+5+15=42).
  */
 function montarIdDps(dados: DadosEmissaoDps, inscricaoFederal: string, tpInsc: '1' | '2'): string {
   const serie = dados.serie.padStart(5, '0');
@@ -20,31 +20,32 @@ function montarIdDps(dados: DadosEmissaoDps, inscricaoFederal: string, tpInsc: '
 }
 
 /**
+ * infDPS/prest/regTrib/opSimpNac (TSOpSimpNac, OBRIGATÓRIO) -- derivado do
+ * `regimeTributario` que a empresa já cadastra pro SERPRO/Integra Contador (não duplicar
+ * cadastro): 1=Não Optante, 2=Optante MEI, 3=Optante ME/EPP.
+ */
+function opSimpNacDe(regimeTributario: RegimeTributario | null): '1' | '2' | '3' {
+  if (regimeTributario === 'mei') return '2';
+  if (regimeTributario === 'simples_nacional') return '3';
+  return '1';
+}
+
+/**
  * Monta (SEM assinar -- Fase 5) o XML do DPS a partir dos dados da empresa+serviço+valores.
- * Estrutura de `infDPS` (tpAmb, verAplic, serie, nDPS, dhEmi, dCompet, prest, toma, serv/cServ,
- * valores/trib/tribMun/issqn) levantada contra documentação oficial do Sistema Nacional NFS-e
- * (gov.br/nfse) e fontes secundárias de integradores -- NÃO é leitura campo a campo do XSD
- * `NFSe-ESQUEMAS_XSD-v1.01-20260209.zip`/`ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01`. Mesmo
- * princípio de `sincronizar-das-empresa.usecase.ts` pro catálogo SERPRO: marcar
- * explicitamente o que é "levantado" vs "confirmado campo a campo", nunca apagar a ressalva
- * antes de validar contra o XSD real ou um ambiente de homologação.
+ * Estrutura de `infDPS` CONFIRMADA campo a campo contra o XSD oficial do Sistema Nacional
+ * NFS-e (gov.br/nfse/.../documentacao-tecnica/documentacao-atual/
+ * esquemas-xsd-v1.01-20260209.zip, lido em 2026-11-28 -- `DPS_v1.01.xsd`,
+ * `tiposComplexos_v1.01.xsd`: `TCInfDPS`, `TCInfoPrestador`/`TCRegTrib`, `TCServ`,
+ * `TCInfoValores`/`TCInfoTributacao`/`TCTribMunicipal`). Substitui a versão anterior deste
+ * módulo, que usava um grupo `valores.trib.tribMun.issqn.{pAliq,vISS}` inferido de um SDK
+ * de terceiro -- esse grupo `issqn` não existe no XSD real, e `vISS` não é campo da DPS.
  *
  * `POST /nfse` como endpoint de envio (`adn-transmissor.client.ts`) e o leiaute geral do
  * fluxo (recepção síncrona, substituição automática via `subst`) foram CONFIRMADOS contra
  * o manual oficial "Manual dos Contribuintes - Emissor Público Nacional" (gov.br/nfse,
- * lido em 2026-11-21) -- só os campos internos do XML continuam como levantamento.
- *
- * `tpEmit`/`cLocEmi` adicionados depois de ler um SDK PHP real (Rainzart/nfse-nacional,
- * `exemples/MakeDps.php`) que monta um DPS completo -- essa mesma fonte mostra
- * `serv.locPrest` (município de PRESTAÇÃO do serviço, pode ser diferente do município do
- * prestador) e `valores.trib.tribMun.tribISSQN/tpImunidade/tpRetISSQN` em vez do
- * `issqn.pAliq/vISS` simplificado usado aqui -- **gap conhecido, não corrigido**: faltam
- * campos reais (regime tributário/`regTrib`, imunidade, retenção) que no leiaute completo
- * aparentemente têm peso maior que a simplificação atual. Não ampliar o builder com mais
- * suposição em cima de SDK de terceiro sem XSD oficial -- próximo passo é abrir o
- * `ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01.xlsx` de verdade antes de produção real.
+ * lido em 2026-11-21).
  */
-export function montarXmlDps(dados: DadosEmissaoDps): DpsMontado {
+export function montarXmlDps(dados: DadosEmissaoDps, regimeTributarioEmpresa: RegimeTributario | null): DpsMontado {
   const inscricaoFederal = dados.prestador.cnpj ?? dados.prestador.cpf;
   if (!inscricaoFederal) {
     throw new Error('Prestador sem CNPJ nem CPF -- não é possível montar o DPS');
@@ -53,7 +54,6 @@ export function montarXmlDps(dados: DadosEmissaoDps): DpsMontado {
   const idDps = montarIdDps(dados, somenteDigitos(inscricaoFederal), tpInsc);
 
   const valorServico = dados.servico.valorServico;
-  const valorIss = Math.round(valorServico * (dados.servico.aliquotaIss / 100) * 100) / 100;
 
   const objetoDps = {
     DPS: {
@@ -67,9 +67,10 @@ export function montarXmlDps(dados: DadosEmissaoDps): DpsMontado {
         nDPS: String(dados.numeroDps),
         dCompet: dados.dataCompetencia,
         // tpEmit=1 (Prestador) -- único emissor suportado na v1 (empresa emite a própria
-        // nota). cLocEmi = município de onde o DPS é emitido, default = município do
-        // prestador (v1 não modela emissão remota/por terceiro).
+        // nota, sem suporte a tpEmit 2/3 -- Tomador/Intermediário emitindo em nome dela).
         tpEmit: '1',
+        // cLocEmi = município de onde o DPS é emitido, default = município do prestador
+        // (v1 não modela emissão remota/por terceiro).
         cLocEmi: dados.prestador.codigoMunicipio,
         ...(dados.substituicao
           ? {
@@ -83,6 +84,13 @@ export function montarXmlDps(dados: DadosEmissaoDps): DpsMontado {
         prest: {
           ...(dados.prestador.cnpj ? { CNPJ: dados.prestador.cnpj } : { CPF: dados.prestador.cpf }),
           IM: dados.prestador.inscricaoMunicipal,
+          regTrib: {
+            opSimpNac: opSimpNacDe(regimeTributarioEmpresa),
+            ...(dados.prestador.regimeApuracaoSimplesNacional
+              ? { regApTribSN: dados.prestador.regimeApuracaoSimplesNacional }
+              : {}),
+            regEspTrib: dados.prestador.regimeEspecialTributacao,
+          },
         },
         toma: {
           ...(dados.tomador.cnpj ? { CNPJ: dados.tomador.cnpj } : {}),
@@ -102,10 +110,12 @@ export function montarXmlDps(dados: DadosEmissaoDps): DpsMontado {
           vServPrest: { vServ: valorServico.toFixed(2) },
           trib: {
             tribMun: {
-              issqn: {
-                pAliq: dados.servico.aliquotaIss.toFixed(4),
-                vISS: valorIss.toFixed(2),
-              },
+              tribISSQN: dados.servico.tribIssqn,
+              ...(dados.servico.tribIssqn === '2' && dados.servico.tipoImunidadeIssqn
+                ? { tpImunidade: dados.servico.tipoImunidadeIssqn }
+                : {}),
+              tpRetISSQN: dados.servico.tipoRetencaoIssqn,
+              pAliq: dados.servico.aliquotaIss.toFixed(4),
             },
           },
         },

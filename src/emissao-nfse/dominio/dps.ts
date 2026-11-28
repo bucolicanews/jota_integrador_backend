@@ -3,14 +3,12 @@
  * pra gerar uma NFS-e Nacional. Inverso de `notas-servico/dominio/nota-servico.ts`
  * (`NotaServicoExtraida`, que é a NFS-e JÁ PROCESSADA de volta pelo ADN).
  *
- * Nomes de tag CONFIRMADOS contra `parser-xml-nfse.ts` (que por sua vez foi confirmado
- * contra `internal/domain/models/models.go` do gerador DANFSe oficial da RFB, 2026-11-20):
- * CNPJ/CPF, xNome, cTribNac, xDescServ, dhEmi. Campos de `valores` do GRUPO DE ENVIO (DPS)
- * NÃO estão confirmados tag a tag contra o XSD oficial (NFSe-ESQUEMAS_XSD-v1.01-20260209.zip,
- * ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01-20260209.xlsx, gov.br/nfse/.../documentacao-atual)
- * -- `parser-xml-nfse.ts` lê `valores` de dentro de `infNFSe` (NFS-e já processada), não de
- * dentro do `DPS/infDPS` de envio, que pode ter sub-tags diferentes (ex: vServPrest, pAliq).
- * NUNCA transmitir contra produção real sem validar o XML montado aqui contra o XSD baixado.
+ * Estrutura CONFIRMADA campo a campo contra o XSD oficial (baixado de gov.br/nfse/.../
+ * documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.01-20260209.zip em 2026-11-28 --
+ * `DPS_v1.01.xsd`, `tiposComplexos_v1.01.xsd`, `tiposSimples_v1.01.xsd`). Isso substitui a
+ * versão anterior deste arquivo, que tinha `valores.trib.tribMun.issqn.{pAliq,vISS}` --
+ * esse grupo `issqn` NÃO EXISTE no XSD real; a estrutura correta é `tribMun` direto, e
+ * `vISS` (valor do ISS devido) não é um campo da DPS -- o Sistema Nacional calcula.
  */
 export interface DadosEmissaoDps {
   empresaId: string;
@@ -26,6 +24,14 @@ export interface DadosEmissaoDps {
     cpf: string | null;
     inscricaoMunicipal: string;
     codigoMunicipio: string;
+    /**
+     * infDPS/prest/regTrib -- OBRIGATÓRIO no XSD (TCRegTrib). opSimpNac é DERIVADO de
+     * `empresas.regimeTributario` em `montar-xml-dps.ts` (não duplicar aqui); os outros 2
+     * sub-campos vêm direto do cadastro da empresa (`empresas.regimeEspecialTributacao`/
+     * `regimeApuracaoSimplesNacional`, ver dominio/empresa.ts).
+     */
+    regimeEspecialTributacao: string;
+    regimeApuracaoSimplesNacional: string | null;
   };
   tomador: {
     cnpj: string | null;
@@ -38,12 +44,12 @@ export interface DadosEmissaoDps {
    * faz a Sefin Nacional gerar automaticamente um Evento de Cancelamento por Substituição na
    * nota antiga e vincular as duas -- NUNCA mandar um evento de cancelamento manual antes
    * (isso é feito pelo próprio ADN). Campo `infDPS/subst` (`chSubstda`+`cMotivo`+`xMotivo`
-   * opcional), posição confirmada por 2 fontes convergentes (focusnfe, buscadorncm) -- antes
-   * de `prest` dentro de `infDPS`.
+   * opcional) CONFIRMADO no XSD real (`TCSubstituicao`), posição antes de `prest` dentro
+   * de `infDPS`.
    */
   substituicao?: {
     chaveNfseSubstituida: string;
-    /** cMotivo -- catálogo confirmado: 01 desenquadramento Simples, 02 enquadramento Simples, 03 inclusão retroativa imunidade/isenção, 04 exclusão retroativa, 05 rejeição pelo tomador/intermediário, 99 outros (exige xMotivo). */
+    /** cMotivo (TSCodJustSubst) -- CONFIRMADO no XSD: 01 desenquadramento Simples, 02 enquadramento Simples, 03 inclusão retroativa imunidade/isenção, 04 exclusão retroativa, 05 rejeição pelo tomador/intermediário, 99 outros (exige xMotivo). */
     codigoMotivo: string;
     descricaoMotivo?: string;
   };
@@ -52,8 +58,26 @@ export interface DadosEmissaoDps {
     codigoTributacaoNacional: string;
     /** serv/cServ/xDescServ. */
     descricao: string;
+    /**
+     * valores/trib/tribMun/pAliq -- CONFIRMADO opcional no XSD: só obrigatório informar se o
+     * município de incidência NÃO é conveniado ao Sistema Nacional (aí a alíquota não está
+     * parametrizada lá). Mantido aqui pra sempre enviar (simplificação de escopo: v1 não
+     * distingue município conveniado vs não), mas não é mais usado pra calcular/transmitir
+     * um `vISS` -- esse campo não existe na DPS.
+     */
     aliquotaIss: number;
     valorServico: number;
+    /**
+     * valores/trib/tribMun/tribISSQN -- OBRIGATÓRIO no XSD (TSTribISSQN): 1=Operação
+     * tributável, 2=Imunidade, 3=Exportação de serviço, 4=Não incidência. Default esperado
+     * do chamador é '1' (caso comum); os outros 3 valores têm campos adicionais condicionais
+     * (cPaisResult/tpImunidade) que v1 não modela ainda -- ver `tipoImunidadeIssqn` abaixo.
+     */
+    tribIssqn: '1' | '2' | '3' | '4';
+    /** valores/trib/tribMun/tpImunidade -- só enviado quando tribIssqn='2' (TSTipoImunidadeISSQN, 0-5). */
+    tipoImunidadeIssqn?: '0' | '1' | '2' | '3' | '4' | '5';
+    /** valores/trib/tribMun/tpRetISSQN -- OBRIGATÓRIO no XSD (TSTipoRetISSQN): 1=Não retido, 2=Retido pelo tomador, 3=Retido pelo intermediário. */
+    tipoRetencaoIssqn: '1' | '2' | '3';
   };
 }
 

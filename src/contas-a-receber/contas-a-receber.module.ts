@@ -11,6 +11,7 @@ import { ListarRecebimentosParcelaUseCase } from './aplicacao/casos-de-uso/lista
 import { ObterContaReceberUseCase } from './aplicacao/casos-de-uso/obter-conta-receber.usecase';
 import { RegistrarRecebimentoUseCase } from './aplicacao/casos-de-uso/registrar-recebimento.usecase';
 import { RelancarLancamentoContaReceberUseCase } from './aplicacao/casos-de-uso/relancar-lancamento-conta-receber.usecase';
+import { VincularNotaFiscalEmitidaUseCase } from './aplicacao/casos-de-uso/vincular-nota-fiscal-emitida.usecase';
 import { CONTAS_RECEBER_REPOSITORIO } from './aplicacao/portas/contas-receber-repositorio.port';
 import { ContasAReceberController } from './apresentacao/contas-a-receber.controller';
 import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-receber.repositorio.supabase';
@@ -28,6 +29,7 @@ import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-recebe
     EstornarRecebimentoUseCase,
     ListarRecebimentosParcelaUseCase,
     RelancarLancamentoContaReceberUseCase,
+    VincularNotaFiscalEmitidaUseCase,
   ],
   // CriarContaReceberUseCase/CancelarContaReceberUseCase exportados pro módulo de
   // Contratos (Fase 6) reaproveitar 100% a lógica de partida dobrada + parcelamento em

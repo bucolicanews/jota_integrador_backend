@@ -46,6 +46,9 @@ export class EmpresaServicosFiscaisController {
       codigoTributacaoNacional: dto.codigoTributacaoNacional,
       descricao: dto.descricao,
       aliquotaIss: dto.aliquotaIss,
+      tribIssqn: dto.tribIssqn ?? '1',
+      tipoImunidadeIssqn: dto.tribIssqn === '2' ? dto.tipoImunidadeIssqn ?? null : null,
+      tipoRetencaoIssqn: dto.tipoRetencaoIssqn ?? '1',
     });
   }
 

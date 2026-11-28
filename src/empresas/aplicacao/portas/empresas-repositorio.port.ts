@@ -20,6 +20,10 @@ export interface Empresa {
   /** Código IBGE do município (7 dígitos) -- usado em infNFSe/@Id e no DPS. */
   codigoMunicipio: string | null;
   cnaePrincipal: string | null;
+  /** DPS/infDPS/prest/regTrib/regEspTrib (XSD oficial v1.01) -- default '0' (Nenhum) até a empresa cadastrar algo diferente. Null só antes dessa migration rodar num ambiente antigo. */
+  regimeEspecialTributacao: string | null;
+  /** DPS/infDPS/prest/regTrib/regApTribSN -- só preenchido quando regimeTributario='simples_nacional' e a empresa ultrapassou sublimite/limite, senão null. */
+  regimeApuracaoSimplesNacional: string | null;
   status: StatusEmpresa;
   bloqueado: boolean;
   /** Nome do plano de crédito SERPRO ativo -- só populado em `listarPorContador` (Carteira de Empresas), null nos demais métodos. */
@@ -56,6 +60,8 @@ export interface DadosAtualizacaoEmpresa {
   inscricaoMunicipal?: string | null;
   codigoMunicipio?: string | null;
   cnaePrincipal?: string | null;
+  regimeEspecialTributacao?: string | null;
+  regimeApuracaoSimplesNacional?: string | null;
 }
 
 export interface EmpresasRepositorioPort {

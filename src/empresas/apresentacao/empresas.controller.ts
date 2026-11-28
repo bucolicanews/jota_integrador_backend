@@ -121,6 +121,8 @@ export class EmpresasController {
       inscricaoMunicipal: dto.inscricaoMunicipal,
       codigoMunicipio: dto.codigoMunicipio,
       cnaePrincipal: dto.cnaePrincipal,
+      regimeEspecialTributacao: dto.regimeEspecialTributacao,
+      regimeApuracaoSimplesNacional: dto.regimeApuracaoSimplesNacional,
     });
     return { ok: true };
   }

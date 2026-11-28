@@ -8,11 +8,12 @@ import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-aut
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { CancelarNfseUseCase } from '../aplicacao/casos-de-uso/cancelar-nfse.usecase';
-import { EmitirNfseUseCase } from '../aplicacao/casos-de-uso/emitir-nfse.usecase';
+import { CriarRascunhoNfseUseCase } from '../aplicacao/casos-de-uso/criar-rascunho-nfse.usecase';
 import { GerarDanfseNfseEmitidaUseCase } from '../aplicacao/casos-de-uso/gerar-danfse-nfse-emitida.usecase';
 import { ListarNfseEmitidasUseCase } from '../aplicacao/casos-de-uso/listar-nfse-emitidas.usecase';
 import { ObterDetalheNfseEmitidaUseCase } from '../aplicacao/casos-de-uso/obter-detalhe-nfse-emitida.usecase';
 import { SubstituirNfseUseCase } from '../aplicacao/casos-de-uso/substituir-nfse.usecase';
+import { TransmitirNfseUseCase } from '../aplicacao/casos-de-uso/transmitir-nfse.usecase';
 import { NotaFiscalEmitida } from '../dominio/nota-fiscal-emitida';
 import { CancelarNfseDto } from './dto/cancelar-nfse.dto';
 import { EmitirNfseDto } from './dto/emitir-nfse.dto';
@@ -23,7 +24,8 @@ import { SubstituirNfseDto } from './dto/substituir-nfse.dto';
 export class EmissaoNfseController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
-    private readonly emitirNfse: EmitirNfseUseCase,
+    private readonly criarRascunhoNfse: CriarRascunhoNfseUseCase,
+    private readonly transmitirNfse: TransmitirNfseUseCase,
     private readonly cancelarNfse: CancelarNfseUseCase,
     private readonly substituirNfse: SubstituirNfseUseCase,
     private readonly listarNfseEmitidas: ListarNfseEmitidasUseCase,
@@ -80,7 +82,7 @@ export class EmissaoNfseController {
   ): Promise<NotaFiscalEmitida> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.emitirNfse.executar({
+    return this.criarRascunhoNfse.executar({
       empresaId,
       serie: dto.serie,
       codigoTributacaoNacional: dto.codigoTributacaoNacional,
@@ -90,6 +92,18 @@ export class EmissaoNfseController {
       tomadorCpf: dto.tomadorCpf ?? null,
       tomadorNome: dto.tomadorNome ?? null,
     });
+  }
+
+  @Post(':id/transmitir')
+  @ExigirPermissao('nfse_emissao:criar')
+  async transmitirRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<NotaFiscalEmitida> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.transmitirNfse.executar(id, empresaId);
   }
 
   @Post(':id/cancelar')
@@ -102,7 +116,7 @@ export class EmissaoNfseController {
   ): Promise<{ ok: true }> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    await this.cancelarNfse.executar(id, empresaId, dto.motivo, usuarioAtual.id);
+    await this.cancelarNfse.executar(id, empresaId, dto.codigoMotivo, dto.motivo, usuarioAtual.id);
     return { ok: true };
   }
 

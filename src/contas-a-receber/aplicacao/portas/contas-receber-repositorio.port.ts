@@ -29,6 +29,8 @@ export interface ContaReceber {
   status: StatusContaReceber;
   /** Calculado, não persistido -- ver `existeLancamentoAtivoParaDocumento`. false quando o lançamento de competência original foi estornado e nenhum outro o substituiu. */
   temLancamentoAtivo: boolean;
+  /** NFS-e (emissao-nfse/notas_fiscais_emitidas) gerada a partir desta conta, se já houver -- "Gerar nota" preenche; null até então. */
+  notaFiscalEmitidaId: string | null;
   parcelas: ParcelaContaReceber[];
 }
 
@@ -84,6 +86,8 @@ export interface ContasReceberRepositorioPort {
   cancelar(id: string): Promise<void>;
   /** Corrige as contas de D/C de uma conta a receber já criada -- usado quando a Configuração de Contratos é corrigida depois que a conta nasceu, pra "Realizar lançamento novamente" lançar na conta certa (sem isso, ficaria preso na conta antiga congelada na criação). */
   atualizarContasContabeis(id: string, contaPatrimonialId: string, contaResultadoId: string): Promise<void>;
+  /** Setado uma vez, pelo fluxo "Gerar nota" do módulo de emissão de NFS-e -- nunca sobrescrito depois. */
+  vincularNotaFiscalEmitida(id: string, notaFiscalEmitidaId: string): Promise<void>;
 
   obterParcela(id: string): Promise<ParcelaContaReceber | null>;
 

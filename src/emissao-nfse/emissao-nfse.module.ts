@@ -5,14 +5,15 @@ import { EmpresasModule } from '../empresas/empresas.module';
 import { GeradorDanfseClient } from '../notas-servico/infraestrutura/gerador-danfse.client';
 import { CadastrarServicoFiscalUseCase } from './aplicacao/casos-de-uso/cadastrar-servico-fiscal.usecase';
 import { CancelarNfseUseCase } from './aplicacao/casos-de-uso/cancelar-nfse.usecase';
+import { CriarRascunhoNfseUseCase } from './aplicacao/casos-de-uso/criar-rascunho-nfse.usecase';
 import { CriarSerieUseCase } from './aplicacao/casos-de-uso/criar-serie.usecase';
-import { EmitirNfseUseCase } from './aplicacao/casos-de-uso/emitir-nfse.usecase';
 import { GerarDanfseNfseEmitidaUseCase } from './aplicacao/casos-de-uso/gerar-danfse-nfse-emitida.usecase';
 import { ListarNfseEmitidasUseCase } from './aplicacao/casos-de-uso/listar-nfse-emitidas.usecase';
 import { ListarServicosFiscaisUseCase } from './aplicacao/casos-de-uso/listar-servicos-fiscais.usecase';
 import { ListarSeriesUseCase } from './aplicacao/casos-de-uso/listar-series.usecase';
 import { ObterDetalheNfseEmitidaUseCase } from './aplicacao/casos-de-uso/obter-detalhe-nfse-emitida.usecase';
 import { SubstituirNfseUseCase } from './aplicacao/casos-de-uso/substituir-nfse.usecase';
+import { TransmitirNfseUseCase } from './aplicacao/casos-de-uso/transmitir-nfse.usecase';
 import { EMPRESA_SERVICOS_FISCAIS_REPOSITORIO } from './aplicacao/portas/empresa-servicos-fiscais-repositorio.port';
 import { NOTAS_FISCAIS_EMITIDAS_REPOSITORIO } from './aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
 import { SERIES_NUMERACAO_REPOSITORIO } from './aplicacao/portas/series-numeracao-repositorio.port';
@@ -47,7 +48,8 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
     AssinadorXmlDpsService,
     AdnTransmissorClient,
     StorageNfseEmitidaService,
-    EmitirNfseUseCase,
+    CriarRascunhoNfseUseCase,
+    TransmitirNfseUseCase,
     CancelarNfseUseCase,
     SubstituirNfseUseCase,
     ListarNfseEmitidasUseCase,

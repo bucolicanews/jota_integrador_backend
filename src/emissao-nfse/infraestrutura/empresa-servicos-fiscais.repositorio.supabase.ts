@@ -9,11 +9,15 @@ interface LinhaEmpresaServicoFiscal {
   codigo_tributacao_nacional: string;
   descricao: string;
   aliquota_iss: number;
+  trib_issqn: '1' | '2' | '3' | '4';
+  tipo_imunidade_issqn: '0' | '1' | '2' | '3' | '4' | '5' | null;
+  tipo_retencao_issqn: '1' | '2' | '3';
   ativo: boolean;
   criado_em: string;
 }
 
-const COLUNAS_SELECT = 'id, empresa_id, codigo_tributacao_nacional, descricao, aliquota_iss, ativo, criado_em';
+const COLUNAS_SELECT =
+  'id, empresa_id, codigo_tributacao_nacional, descricao, aliquota_iss, trib_issqn, tipo_imunidade_issqn, tipo_retencao_issqn, ativo, criado_em';
 
 @Injectable()
 export class EmpresaServicosFiscaisRepositorioSupabase implements EmpresaServicosFiscaisRepositorioPort {
@@ -27,6 +31,9 @@ export class EmpresaServicosFiscaisRepositorioSupabase implements EmpresaServico
         codigo_tributacao_nacional: dados.codigoTributacaoNacional,
         descricao: dados.descricao,
         aliquota_iss: dados.aliquotaIss,
+        trib_issqn: dados.tribIssqn,
+        tipo_imunidade_issqn: dados.tipoImunidadeIssqn,
+        tipo_retencao_issqn: dados.tipoRetencaoIssqn,
       })
       .select(COLUNAS_SELECT)
       .single();
@@ -73,6 +80,9 @@ export class EmpresaServicosFiscaisRepositorioSupabase implements EmpresaServico
       codigoTributacaoNacional: linha.codigo_tributacao_nacional,
       descricao: linha.descricao,
       aliquotaIss: linha.aliquota_iss,
+      tribIssqn: linha.trib_issqn,
+      tipoImunidadeIssqn: linha.tipo_imunidade_issqn,
+      tipoRetencaoIssqn: linha.tipo_retencao_issqn,
       ativo: linha.ativo,
       criadoEm: linha.criado_em,
     };
