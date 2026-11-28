@@ -27,22 +27,22 @@ export class ConsultarCnpjUseCase {
     }
 
     // Só os campos públicos de cadastro -- nunca repassar QSA (sócios, PII) pro frontend,
-    // essas 3 telas (empresa/cliente/fornecedor) não precisam disso.
+    // essas 3 telas (empresa/cliente/fornecedor) não precisam disso. QSA completo só sai
+    // pelo ConsultarCnpjCompletoUseCase (módulo de relatório, sob demanda explícita).
     const dados = await this.client.buscarEmpresa(digitos);
-    const primeiroTelefone = dados.telefones?.[0];
 
     return {
-      razaoSocial: dados.nome_empresarial,
+      razaoSocial: dados.razao_social,
       nomeFantasia: dados.nome_fantasia || null,
-      cep: dados.endereco?.cep || null,
-      logradouro: dados.endereco?.logradouro || null,
-      numero: dados.endereco?.numero || null,
-      complemento: dados.endereco?.complemento || null,
-      bairro: dados.endereco?.bairro || null,
-      cidade: dados.endereco?.municipio || null,
-      estado: dados.endereco?.uf || null,
-      telefone: primeiroTelefone ? `${primeiroTelefone.ddd}${primeiroTelefone.numero}` : null,
-      situacaoCadastral: dados.situacao_cadastral?.codigo ?? null,
+      cep: dados.cep || null,
+      logradouro: dados.logradouro || null,
+      numero: dados.numero || null,
+      complemento: dados.complemento || null,
+      bairro: dados.bairro || null,
+      cidade: dados.municipio || null,
+      estado: dados.uf || null,
+      telefone: dados.ddd_telefone_1 || null,
+      situacaoCadastral: dados.descricao_situacao_cadastral ?? null,
     };
   }
 }
