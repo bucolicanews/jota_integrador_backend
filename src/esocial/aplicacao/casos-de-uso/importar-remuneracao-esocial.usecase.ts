@@ -1,10 +1,9 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
 import { SupabaseService } from '../../../common/supabase/supabase.service';
-import { CriarContaPagarUseCase } from '../../../contas-a-pagar/aplicacao/casos-de-uso/criar-conta-pagar.usecase';
-import { ultimoDiaDoMes } from '../../../apuracao-simples/dominio/receita-mensal';
+import { GerarTitulosFolhaEsocialService } from '../../dominio/gerar-titulos-folha-esocial.service';
 import { ClassificacaoTrabalhador, inferirClassificacaoPorCodCateg, parseXmlEvtRemun } from '../../dominio/parser-xml-evt-remun';
-import { ConfiguracaoLancamentosEsocial, ESOCIAL_REPOSITORIO, EsocialRepositorioPort } from '../portas/esocial-repositorio.port';
+import { ArquivoImportacaoEsocial, ESOCIAL_REPOSITORIO, EsocialRepositorioPort, StatusImportacaoEsocial } from '../portas/esocial-repositorio.port';
 
 export type { ClassificacaoTrabalhador };
 
@@ -34,7 +33,12 @@ export interface ArquivoRemuneracaoProcessado {
 }
 
 export interface ResultadoImportacaoRemuneracao {
-  /** [] quando confirmar=false (só preview, nada foi criado ainda). */
+  /** null quando confirmar=false (só preview, nada foi criado ainda). */
+  importacaoId: string | null;
+  /** null quando confirmar=false. 'sem_lancamento' quando confirmada sem config de contas
+   * ainda -- usar EfetuarLancamentoImportacaoEsocialUseCase depois de configurar. */
+  status: StatusImportacaoEsocial | null;
+  /** [] quando confirmar=false ou status=sem_lancamento (nenhum título criado ainda). */
   contasPagarIds: string[];
   competencia: string;
   brutoSalarios: number;
@@ -49,22 +53,19 @@ export interface ResultadoImportacaoRemuneracao {
 const NUMERO_RUBRICA_INSS = 71;
 
 /**
- * Soma bruto (proventos) e INSS (rubrica 71) por classificação e cria uma Conta a Pagar
- * (CriarContaPagarUseCase, mesmo caminho de contas a pagar de nota fiscal) por item --
- * Salário, Pró-labore, INSS e FGTS (opcional) -- cada uma com débito despesa + crédito
- * passivo próprios. Decisão explícita do contador (sessão 2026-11-16): tratar INSS/FGTS
- * como título "a pagar" própria, com despesa dedicada, em troca de ter vencimento/parcela
- * rastreado igual qualquer fornecedor -- mesmo isso recontando como despesa um valor que já
- * compõe o bruto de salário/pró-labore (trade-off aceito, não é a contabilização "pura").
- * Nunca cria tabela paralela de "folha mensal": o Fator R (CalcularFatorRUseCase) já lê
- * direto do movimento das contas marcadas conta_folha_pagamento, então os lançamentos que o
- * CriarContaPagarUseCase já gera por fora bastam.
+ * Soma bruto (proventos) e INSS (rubrica 71) por classificação. A importação em si (arquivos
+ * + totais) é SEMPRE persistida quando confirmar=true, em importacoes_esocial -- é essa
+ * persistência (sessão 2026-11-17, antes não existia) que permite: (1) bloquear reimportar a
+ * mesma competência/arquivo (bug real encontrado nessa sessão -- sem isso, cada reimportação
+ * duplicava os títulos "Folha -- ..."), (2) importar sem config de contas ainda (status
+ * sem_lancamento, título gerado depois via EfetuarLancamentoImportacaoEsocialUseCase), (3)
+ * excluir a importação depois (ExcluirImportacaoEsocialUseCase).
  */
 @Injectable()
 export class ImportarRemuneracaoEsocialUseCase {
   constructor(
     @Inject(ESOCIAL_REPOSITORIO) private readonly esocialRepositorio: EsocialRepositorioPort,
-    private readonly criarContaPagar: CriarContaPagarUseCase,
+    private readonly gerarTitulosFolha: GerarTitulosFolhaEsocialService,
     private readonly supabase: SupabaseService,
     private readonly auditoria: AuditoriaService,
   ) {}
@@ -74,13 +75,6 @@ export class ImportarRemuneracaoEsocialUseCase {
       throw new BadRequestException('Envie ao menos 1 arquivo S-1200');
     }
 
-    // Preview (confirmar=false) não exige a configuração ainda -- só calcula os números pra
-    // mostrar na tela antes do contador decidir. Confirmar exige, senão não tem pra onde lançar.
-    const configuracao = await this.esocialRepositorio.buscarConfiguracaoLancamentos(dados.empresaId);
-    if (dados.confirmar && !configuracao) {
-      throw new BadRequestException('Configure as contas de lançamento do eSocial antes de importar (Configurações > eSocial)');
-    }
-
     let brutoSalarios = 0;
     let brutoProLabore = 0;
     let inssSalarios = 0;
@@ -88,6 +82,8 @@ export class ImportarRemuneracaoEsocialUseCase {
     let competencia: string | null = null;
     const arquivosProcessados: ArquivoRemuneracaoProcessado[] = [];
     const semClassificacao: string[] = [];
+    const cpfsVistos = new Set<string>();
+    const cpfsDuplicados = new Set<string>();
 
     for (const arquivo of dados.arquivos) {
       let remuneracao;
@@ -102,6 +98,12 @@ export class ImportarRemuneracaoEsocialUseCase {
       } else if (competencia !== remuneracao.competencia) {
         throw new BadRequestException(`Arquivos de competências diferentes na mesma importação (${competencia} e ${remuneracao.competencia})`);
       }
+
+      // Arquivo repetido -- 2 XMLs do mesmo trabalhador no mesmo lote (ex: usuário arrastou o
+      // mesmo arquivo 2x por engano). Entre lotes diferentes, a competência já inteira fica
+      // bloqueada pela unique de importacoes_esocial, então isso só importa dentro do lote.
+      if (cpfsVistos.has(remuneracao.cpfTrab)) cpfsDuplicados.add(remuneracao.cpfTrab);
+      cpfsVistos.add(remuneracao.cpfTrab);
 
       const bruto = remuneracao.itens.filter((i) => i.tipo === 'provento').reduce((soma, i) => soma + i.valor, 0);
       const inss = remuneracao.itens.filter((i) => i.numeroRubrica === NUMERO_RUBRICA_INSS).reduce((soma, i) => soma + i.valor, 0);
@@ -120,6 +122,10 @@ export class ImportarRemuneracaoEsocialUseCase {
       arquivosProcessados.push({ cpfTrab: remuneracao.cpfTrab, codCateg: remuneracao.codCateg, classificacao, bruto, inss });
     }
 
+    if (cpfsDuplicados.size > 0) {
+      throw new BadRequestException(`Arquivo(s) repetido(s) nesta importação pro(s) CPF(s): ${Array.from(cpfsDuplicados).join(', ')}`);
+    }
+
     if (dados.confirmar && semClassificacao.length > 0) {
       throw new BadRequestException(`Não foi possível identificar automaticamente se é salário ou pró-labore pro(s) CPF(s): ${semClassificacao.join(', ')}. Escolha manualmente antes de confirmar.`);
     }
@@ -129,49 +135,65 @@ export class ImportarRemuneracaoEsocialUseCase {
     const totalFgts = await this.calcularFgts(brutoTotal, competencia!);
 
     if (!dados.confirmar) {
-      return { contasPagarIds: [], competencia: competencia!, brutoSalarios, brutoProLabore, totalInss, totalFgts, arquivos: arquivosProcessados };
+      return { importacaoId: null, status: null, contasPagarIds: [], competencia: competencia!, brutoSalarios, brutoProLabore, totalInss, totalFgts, arquivos: arquivosProcessados };
     }
 
-    const dataEmissao = `${competencia}-01`;
-    const primeiroVencimento = ultimoDiaDoMes(dataEmissao);
-    const contasPagarIds: string[] = [];
+    // Competência repetida -- trava real (bug encontrado: sem isso, reimportar duplicava
+    // os títulos "Folha -- ..." a cada clique em confirmar).
+    const jaImportada = await this.esocialRepositorio.buscarImportacaoPorCompetencia(dados.empresaId, competencia!);
+    if (jaImportada) {
+      throw new BadRequestException(
+        `Competência ${competencia} já foi importada em ${new Date(jaImportada.criadoEm).toLocaleDateString('pt-BR')} (status: ${jaImportada.status}). Exclua a importação antes de reimportar.`,
+      );
+    }
 
-    const criar = async (fornecedor: string, contaResultadoId: string, contaPatrimonialId: string, valor: number) => {
-      const id = await this.criarContaPagar.executar({
+    const configuracao = await this.esocialRepositorio.buscarConfiguracaoLancamentos(dados.empresaId);
+
+    const arquivosParaPersistir: ArquivoImportacaoEsocial[] = arquivosProcessados.map((a) => ({
+      cpfTrab: a.cpfTrab,
+      codCateg: a.codCateg,
+      classificacao: a.classificacao!,
+      bruto: a.bruto,
+      inss: a.inss,
+    }));
+
+    let contasPagarIds: string[] = [];
+    let status: StatusImportacaoEsocial = 'sem_lancamento';
+    if (configuracao) {
+      contasPagarIds = await this.gerarTitulosFolha.executar({
         empresaId: dados.empresaId,
-        fornecedorId: null,
-        fornecedor,
-        descricao: `${fornecedor} -- competência ${competencia} (importação S-1200)`,
-        contaPatrimonialId,
-        contaResultadoId,
-        dataEmissao,
+        competencia: competencia!,
+        config: configuracao,
+        brutoSalarios,
+        brutoProLabore,
+        totalInss,
+        totalFgts,
         criadoPor: dados.usuarioAtualId,
-        modo: 'unico',
-        valor,
-        quantidadeParcelas: 1,
-        primeiroVencimento,
-        intervaloDias: 0,
       });
-      contasPagarIds.push(id);
-    };
-
-    const config = configuracao as ConfiguracaoLancamentosEsocial;
-    if (brutoSalarios > 0) await criar('Folha -- Salários', config.contaDespesaSalarioId, config.contaPassivoSalarioAPagarId, brutoSalarios);
-    if (brutoProLabore > 0) await criar('Folha -- Pró-labore', config.contaDespesaProLaboreId, config.contaPassivoProLaboreAPagarId, brutoProLabore);
-    if (totalInss > 0) await criar('Folha -- INSS a recolher', config.contaDespesaInssId, config.contaPassivoInssId, totalInss);
-    if (totalFgts > 0 && config.contaDespesaFgtsId && config.contaPassivoFgtsId) {
-      await criar('Folha -- FGTS a recolher', config.contaDespesaFgtsId, config.contaPassivoFgtsId, totalFgts);
+      status = 'com_lancamento';
     }
+
+    const importacao = await this.esocialRepositorio.criarImportacao({
+      empresaId: dados.empresaId,
+      competencia: competencia!,
+      status,
+      brutoSalarios,
+      brutoProLabore,
+      totalInss,
+      totalFgts,
+      criadoPor: dados.usuarioAtualId,
+      arquivos: arquivosParaPersistir,
+    });
 
     await this.auditoria.registrar({
       usuarioId: dados.usuarioAtualId,
       empresaId: dados.empresaId,
       acao: 'IMPORTAR_REMUNERACAO_ESOCIAL',
-      recurso: `empresas:${dados.empresaId}`,
-      dadosNovos: { competencia, brutoSalarios, brutoProLabore, totalInss, totalFgts, contasPagarIds, arquivos: dados.arquivos.length },
+      recurso: `importacoes_esocial:${importacao.id}`,
+      dadosNovos: { competencia, status, brutoSalarios, brutoProLabore, totalInss, totalFgts, contasPagarIds, arquivos: dados.arquivos.length },
     });
 
-    return { contasPagarIds, competencia: competencia!, brutoSalarios, brutoProLabore, totalInss, totalFgts, arquivos: arquivosProcessados };
+    return { importacaoId: importacao.id, status, contasPagarIds, competencia: competencia!, brutoSalarios, brutoProLabore, totalInss, totalFgts, arquivos: arquivosProcessados };
   }
 
   /** Alíquota FGTS vigente na competência, via tabelas_tributarias -- 0 se não houver tabela cadastrada pra essa data (partida de FGTS simplesmente não entra). */

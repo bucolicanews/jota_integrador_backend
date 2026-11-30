@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ExigirPermissao } from '../../auth/apresentacao/decorators/exigir-permissao.decorator';
 import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.decorator';
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
@@ -8,10 +8,14 @@ import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-aut
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { BuscarConfiguracaoLancamentosEsocialUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-esocial.usecase';
+import { EfetuarLancamentoImportacaoEsocialUseCase } from '../aplicacao/casos-de-uso/efetuar-lancamento-importacao-esocial.usecase';
+import { ExcluirImportacaoEsocialUseCase } from '../aplicacao/casos-de-uso/excluir-importacao-esocial.usecase';
 import { ImportarRemuneracaoEsocialUseCase, ResultadoImportacaoRemuneracao } from '../aplicacao/casos-de-uso/importar-remuneracao-esocial.usecase';
+import { ListarImportacoesEsocialUseCase } from '../aplicacao/casos-de-uso/listar-importacoes-esocial.usecase';
 import { SalvarConfiguracaoLancamentosEsocialUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamentos-esocial.usecase';
-import { ConfiguracaoLancamentosEsocial } from '../aplicacao/portas/esocial-repositorio.port';
+import { ConfiguracaoLancamentosEsocial, ImportacaoEsocial } from '../aplicacao/portas/esocial-repositorio.port';
 import { ImportarRemuneracaoEsocialDto } from './dto/importar-remuneracao-esocial.dto';
+import { ListarImportacoesEsocialDto } from './dto/listar-importacoes-esocial.dto';
 import { SalvarConfiguracaoLancamentosEsocialDto } from './dto/salvar-configuracao-lancamentos-esocial.dto';
 
 @Controller('empresas/:empresaId/esocial')
@@ -22,6 +26,9 @@ export class EsocialController {
     private readonly buscarConfiguracaoLancamentos: BuscarConfiguracaoLancamentosEsocialUseCase,
     private readonly salvarConfiguracaoLancamentos: SalvarConfiguracaoLancamentosEsocialUseCase,
     private readonly importarRemuneracao: ImportarRemuneracaoEsocialUseCase,
+    private readonly listarImportacoes: ListarImportacoesEsocialUseCase,
+    private readonly efetuarLancamento: EfetuarLancamentoImportacaoEsocialUseCase,
+    private readonly excluirImportacao: ExcluirImportacaoEsocialUseCase,
   ) {}
 
   @Get('configuracao-lancamentos')
@@ -75,6 +82,48 @@ export class EsocialController {
       confirmar: dto.confirmar,
       usuarioAtualId: usuarioAtual.id,
     });
+  }
+
+  @Get('importacoes')
+  @ExigirPermissao('esocial:visualizar')
+  async listarImportacoesRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query() filtro: ListarImportacoesEsocialDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ImportacaoEsocial[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.listarImportacoes.executar(empresaId, { ano: filtro.ano, mes: filtro.mes });
+  }
+
+  /** Pra importação confirmada sem config ainda (status sem_lancamento) -- gera os títulos
+   * "Folha -- ..." usando os totais já cacheados na importação. */
+  @Post('importacoes/:importacaoId/efetuar-lancamento')
+  @ExigirPermissao('esocial:editar')
+  async efetuarLancamentoRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('importacaoId', ParseUUIDPipe) importacaoId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ contasPagarIds: string[] }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.efetuarLancamento.executar(importacaoId, empresaId, usuarioAtual.id);
+  }
+
+  /** Exclui a importação -- se já tinha lançamento, estorna o título "Folha -- ..." gerado
+   * (nunca deleta o lançamento, ver ExcluirImportacaoEsocialUseCase) e libera a competência
+   * pra reimportar. */
+  @Delete('importacoes/:importacaoId')
+  @HttpCode(204)
+  @ExigirPermissao('esocial:editar')
+  async excluirImportacaoRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('importacaoId', ParseUUIDPipe) importacaoId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<void> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.excluirImportacao.executar(importacaoId, empresaId, usuarioAtual.id);
   }
 
   private async buscarEmpresaOuFalhar(empresaId: string): Promise<Empresa> {
