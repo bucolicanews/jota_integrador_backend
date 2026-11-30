@@ -32,6 +32,26 @@ export interface DadosEdicaoRascunho {
   valorIss: number;
 }
 
+/** Preenchido pelo ConfirmarImportacaoLoteNfseUseCase -- empresa emitiu a NFS-e fora do sistema (prefeitura ou Portal Nacional) antes de transmitir por aqui, o XML já definitivo é importado em lote e vinculado ao rascunho existente. */
+export interface DadosConciliacaoExterna {
+  chaveAcesso: string;
+  numeroNfse: string;
+  xmlNfseRef: string;
+}
+
+export interface ConfiguracaoLancamentosNfse {
+  empresaId: string;
+  contaAtivoId: string;
+  contaReceitaId: string;
+}
+
+export interface DadosSalvarConfiguracaoLancamentosNfse {
+  empresaId: string;
+  contaAtivoId: string;
+  contaReceitaId: string;
+  atualizadoPor: string;
+}
+
 export interface NotasFiscaisEmitidasRepositorioPort {
   criar(dados: DadosNovaNotaFiscalEmitida): Promise<NotaFiscalEmitida>;
   buscarPorId(id: string, empresaId: string): Promise<NotaFiscalEmitida | null>;
@@ -41,6 +61,12 @@ export interface NotasFiscaisEmitidasRepositorioPort {
   /** Chamado só pelo EditarRascunhoNfseUseCase -- sempre volta pra situacao='rascunho' e limpa errosTransmissao (o conteúdo mudou, a falha anterior não se aplica mais). */
   atualizarRascunho(id: string, dados: DadosEdicaoRascunho): Promise<NotaFiscalEmitida>;
   marcarCanceladaOuSubstituida(id: string, situacao: 'cancelada' | 'substituida', nfseSubstitutaId: string | null): Promise<void>;
+  /** Chamado só pelo ConfirmarImportacaoLoteNfseUseCase, sobre uma nota em 'rascunho'/'falha_transmissao' -- seta situacao='conciliada_externamente'. */
+  registrarConciliacaoExterna(id: string, dados: DadosConciliacaoExterna): Promise<NotaFiscalEmitida>;
+  /** Chamado por GerarLancamentoNfseEmitidaService (via gatilho automático ou EfetuarLancamentoNfseUseCase) depois que a conta a receber + lançamento já existem. */
+  marcarLancamentoEfetuado(id: string): Promise<void>;
+  buscarConfiguracaoLancamentos(empresaId: string): Promise<ConfiguracaoLancamentosNfse | null>;
+  salvarConfiguracaoLancamentos(dados: DadosSalvarConfiguracaoLancamentosNfse): Promise<void>;
 }
 
 export const NOTAS_FISCAIS_EMITIDAS_REPOSITORIO = Symbol('NOTAS_FISCAIS_EMITIDAS_REPOSITORIO');

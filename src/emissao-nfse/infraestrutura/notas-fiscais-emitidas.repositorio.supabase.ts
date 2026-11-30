@@ -2,7 +2,22 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { DadosNovaNotaFiscalEmitida, NotaFiscalEmitida, SituacaoNotaFiscalEmitida } from '../dominio/nota-fiscal-emitida';
 import { ErroTransmissaoDps } from '../dominio/resultado-transmissao-dps';
-import { DadosEdicaoRascunho, DadosResultadoTransmissao, NotasFiscaisEmitidasRepositorioPort } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
+import {
+  ConfiguracaoLancamentosNfse,
+  DadosConciliacaoExterna,
+  DadosEdicaoRascunho,
+  DadosResultadoTransmissao,
+  DadosSalvarConfiguracaoLancamentosNfse,
+  NotasFiscaisEmitidasRepositorioPort,
+} from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
+
+interface LinhaConfigLancamentosNfse {
+  empresa_id: string;
+  conta_ativo_id: string;
+  conta_receita_id: string;
+}
+
+const COLUNAS_CONFIG_LANCAMENTOS = 'empresa_id, conta_ativo_id, conta_receita_id';
 
 interface LinhaNotaFiscalEmitida {
   id: string;
@@ -34,11 +49,12 @@ interface LinhaNotaFiscalEmitida {
   valor_iss: number;
   nfse_substituta_id: string | null;
   substitui_nfse_emitida_id: string | null;
+  situacao_lancamento: 'sem_lancamento' | 'com_lancamento';
   criado_em: string;
 }
 
 const COLUNAS_SELECT =
-  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, tomador_cliente_id, tomador_email, tomador_cep, tomador_endereco, tomador_numero, tomador_complemento, tomador_bairro, tomador_cidade, tomador_estado, codigo_tributacao_nacional, data_competencia, valor_servico, valor_iss, nfse_substituta_id, substitui_nfse_emitida_id, criado_em';
+  'id, empresa_id, serie, numero_dps, id_dps, chave_acesso, numero_nfse, situacao, xml_dps_assinado_ref, xml_nfse_ref, erros_transmissao, tomador_cnpj, tomador_cpf, tomador_nome, tomador_cliente_id, tomador_email, tomador_cep, tomador_endereco, tomador_numero, tomador_complemento, tomador_bairro, tomador_cidade, tomador_estado, codigo_tributacao_nacional, data_competencia, valor_servico, valor_iss, nfse_substituta_id, substitui_nfse_emitida_id, situacao_lancamento, criado_em';
 
 @Injectable()
 export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmitidasRepositorioPort {
@@ -181,6 +197,63 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
     }
   }
 
+  async registrarConciliacaoExterna(id: string, dados: DadosConciliacaoExterna): Promise<NotaFiscalEmitida> {
+    const { data, error } = await this.supabase.admin
+      .from('notas_fiscais_emitidas')
+      .update({
+        situacao: 'conciliada_externamente',
+        chave_acesso: dados.chaveAcesso,
+        numero_nfse: dados.numeroNfse,
+        xml_nfse_ref: dados.xmlNfseRef,
+        erros_transmissao: null,
+      })
+      .eq('id', id)
+      .select(COLUNAS_SELECT)
+      .single();
+
+    if (error || !data) {
+      throw new InternalServerErrorException(`Falha ao registrar conciliação externa: ${error?.message}`);
+    }
+    return this.mapear(data as LinhaNotaFiscalEmitida);
+  }
+
+  async marcarLancamentoEfetuado(id: string): Promise<void> {
+    const { error } = await this.supabase.admin.from('notas_fiscais_emitidas').update({ situacao_lancamento: 'com_lancamento' }).eq('id', id);
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao marcar lançamento efetuado: ${error.message}`);
+    }
+  }
+
+  async buscarConfiguracaoLancamentos(empresaId: string): Promise<ConfiguracaoLancamentosNfse | null> {
+    const { data, error } = await this.supabase.admin
+      .from('configuracoes_lancamentos_nfse_emitida')
+      .select(COLUNAS_CONFIG_LANCAMENTOS)
+      .eq('empresa_id', empresaId)
+      .maybeSingle();
+
+    if (error) throw new InternalServerErrorException(`Falha ao buscar configuração de lançamentos de NFS-e: ${error.message}`);
+    if (!data) return null;
+    const linha = data as LinhaConfigLancamentosNfse;
+    return {
+      empresaId: linha.empresa_id,
+      contaAtivoId: linha.conta_ativo_id,
+      contaReceitaId: linha.conta_receita_id,
+    };
+  }
+
+  async salvarConfiguracaoLancamentos(dados: DadosSalvarConfiguracaoLancamentosNfse): Promise<void> {
+    const { error } = await this.supabase.admin.from('configuracoes_lancamentos_nfse_emitida').upsert({
+      empresa_id: dados.empresaId,
+      conta_ativo_id: dados.contaAtivoId,
+      conta_receita_id: dados.contaReceitaId,
+      atualizado_por: dados.atualizadoPor,
+      atualizado_em: new Date().toISOString(),
+    });
+
+    if (error) throw new InternalServerErrorException(`Falha ao salvar configuração de lançamentos de NFS-e: ${error.message}`);
+  }
+
   private mapear(linha: LinhaNotaFiscalEmitida): NotaFiscalEmitida {
     return {
       id: linha.id,
@@ -212,6 +285,7 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
       valorIss: linha.valor_iss,
       nfseSubstitutaId: linha.nfse_substituta_id,
       substituiNfseEmitidaId: linha.substitui_nfse_emitida_id,
+      situacaoLancamento: linha.situacao_lancamento,
       criadoEm: linha.criado_em,
     };
   }

@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Header, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, StreamableFile, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Header, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UseGuards } from '@nestjs/common';
 import { ExigirPermissao } from '../../auth/apresentacao/decorators/exigir-permissao.decorator';
 import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.decorator';
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
@@ -7,18 +7,28 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { BuscarConfiguracaoLancamentosNfseUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nfse.usecase';
 import { CancelarNfseUseCase } from '../aplicacao/casos-de-uso/cancelar-nfse.usecase';
 import { CriarRascunhoNfseUseCase } from '../aplicacao/casos-de-uso/criar-rascunho-nfse.usecase';
+import { ConfirmarImportacaoLoteNfseUseCase } from '../aplicacao/casos-de-uso/confirmar-importacao-lote-nfse.usecase';
 import { EditarRascunhoNfseUseCase } from '../aplicacao/casos-de-uso/editar-rascunho-nfse.usecase';
+import { EfetuarLancamentoNfseUseCase } from '../aplicacao/casos-de-uso/efetuar-lancamento-nfse.usecase';
 import { GerarDanfseNfseEmitidaUseCase } from '../aplicacao/casos-de-uso/gerar-danfse-nfse-emitida.usecase';
 import { ListarNfseEmitidasUseCase } from '../aplicacao/casos-de-uso/listar-nfse-emitidas.usecase';
 import { ObterDetalheNfseEmitidaUseCase } from '../aplicacao/casos-de-uso/obter-detalhe-nfse-emitida.usecase';
+import { PreVisualizarImportacaoLoteNfseUseCase } from '../aplicacao/casos-de-uso/pre-visualizar-importacao-lote-nfse.usecase';
+import { SalvarConfiguracaoLancamentosNfseUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamentos-nfse.usecase';
 import { SubstituirNfseUseCase } from '../aplicacao/casos-de-uso/substituir-nfse.usecase';
 import { TransmitirNfseUseCase } from '../aplicacao/casos-de-uso/transmitir-nfse.usecase';
+import { ConfiguracaoLancamentosNfse } from '../aplicacao/portas/notas-fiscais-emitidas-repositorio.port';
 import { NotaFiscalEmitida } from '../dominio/nota-fiscal-emitida';
+import { ItemPreviewImportacaoLote } from '../aplicacao/casos-de-uso/pre-visualizar-importacao-lote-nfse.usecase';
 import { CancelarNfseDto } from './dto/cancelar-nfse.dto';
+import { ConfirmarImportacaoLoteNfseDto } from './dto/confirmar-importacao-lote-nfse.dto';
 import { EditarRascunhoNfseDto } from './dto/editar-rascunho-nfse.dto';
 import { EmitirNfseDto } from './dto/emitir-nfse.dto';
+import { PreVisualizarImportacaoLoteNfseDto } from './dto/pre-visualizar-importacao-lote-nfse.dto';
+import { SalvarConfiguracaoLancamentosNfseDto } from './dto/salvar-configuracao-lancamentos-nfse.dto';
 import { SubstituirNfseDto } from './dto/substituir-nfse.dto';
 
 @Controller('empresas/:empresaId/nfse-emitidas')
@@ -34,6 +44,11 @@ export class EmissaoNfseController {
     private readonly listarNfseEmitidas: ListarNfseEmitidasUseCase,
     private readonly obterDetalhe: ObterDetalheNfseEmitidaUseCase,
     private readonly gerarDanfse: GerarDanfseNfseEmitidaUseCase,
+    private readonly efetuarLancamentoNfse: EfetuarLancamentoNfseUseCase,
+    private readonly buscarConfiguracaoLancamentos: BuscarConfiguracaoLancamentosNfseUseCase,
+    private readonly salvarConfiguracaoLancamentos: SalvarConfiguracaoLancamentosNfseUseCase,
+    private readonly preVisualizarImportacaoLote: PreVisualizarImportacaoLoteNfseUseCase,
+    private readonly confirmarImportacaoLote: ConfirmarImportacaoLoteNfseUseCase,
   ) {}
 
   @Get()
@@ -45,6 +60,35 @@ export class EmissaoNfseController {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
     return this.listarNfseEmitidas.executar(empresaId);
+  }
+
+  @Get('configuracao-lancamentos')
+  @ExigirPermissao('nfse_emissao:visualizar')
+  async obterConfiguracaoLancamentosRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoLancamentosNfse | null> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.buscarConfiguracaoLancamentos.executar(empresaId);
+  }
+
+  @Put('configuracao-lancamentos')
+  @ExigirPermissao('nfse_emissao:editar')
+  async salvarConfiguracaoLancamentosRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: SalvarConfiguracaoLancamentosNfseDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.salvarConfiguracaoLancamentos.executar({
+      empresaId,
+      contaAtivoId: dto.contaAtivoId,
+      contaReceitaId: dto.contaReceitaId,
+      atualizadoPor: usuarioAtual.id,
+    });
+    return { ok: true };
   }
 
   @Get(':id')
@@ -128,7 +172,7 @@ export class EmissaoNfseController {
   ): Promise<NotaFiscalEmitida> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.transmitirNfse.executar(id, empresaId);
+    return this.transmitirNfse.executar(id, empresaId, usuarioAtual.id);
   }
 
   @Post(':id/cancelar')
@@ -166,6 +210,42 @@ export class EmissaoNfseController {
       tomadorNome: dto.tomadorNome ?? null,
       tomadorClienteId: dto.tomadorClienteId ?? null,
     });
+  }
+
+  @Post('importar-lote/preview')
+  @ExigirPermissao('nfse_emissao:editar')
+  async preVisualizarImportacaoLoteRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: PreVisualizarImportacaoLoteNfseDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ItemPreviewImportacaoLote[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.preVisualizarImportacaoLote.executar(empresaId, dto.xmlLote);
+  }
+
+  @Post('importar-lote/confirmar')
+  @ExigirPermissao('nfse_emissao:editar')
+  async confirmarImportacaoLoteRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: ConfirmarImportacaoLoteNfseDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ confirmados: number; erros: { numeroNfse: string; mensagem: string }[] }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.confirmarImportacaoLote.executar(empresaId, dto.xmlLote, dto.pares, usuarioAtual.id);
+  }
+
+  @Post(':id/efetuar-lancamento')
+  @ExigirPermissao('nfse_emissao:editar')
+  async efetuarLancamentoRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ contaReceberId: string }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.efetuarLancamentoNfse.executar(id, empresaId, usuarioAtual.id);
   }
 
   private async buscarEmpresaOuFalhar(empresaId: string): Promise<Empresa> {

@@ -8,6 +8,7 @@ import { parseXmlNfse } from '../../../notas-servico/dominio/parser-xml-nfse';
 import { NotaFiscalEmitida } from '../../dominio/nota-fiscal-emitida';
 import { AdnTransmissorClient } from '../../infraestrutura/adn-transmissor.client';
 import { StorageNfseEmitidaService } from '../../infraestrutura/storage-nfse-emitida.service';
+import { GerarLancamentoNfseEmitidaService } from '../../dominio/gerar-lancamento-nfse-emitida.service';
 import { NOTAS_FISCAIS_EMITIDAS_REPOSITORIO, NotasFiscaisEmitidasRepositorioPort } from '../portas/notas-fiscais-emitidas-repositorio.port';
 
 const CODIGO_SERVICO_PRECO = 'EMISSAO_NFSE';
@@ -31,10 +32,11 @@ export class TransmitirNfseUseCase {
     private readonly obterPrecoServico: ObterPrecoServicoUseCase,
     private readonly adnTransmissor: AdnTransmissorClient,
     private readonly storage: StorageNfseEmitidaService,
+    private readonly gerarLancamento: GerarLancamentoNfseEmitidaService,
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async executar(notaId: string, empresaId: string): Promise<NotaFiscalEmitida> {
+  async executar(notaId: string, empresaId: string, usuarioId: string | null = null): Promise<NotaFiscalEmitida> {
     const nota = await this.notasEmitidasRepositorio.buscarPorId(notaId, empresaId);
     if (!nota) {
       throw new NotFoundException('NFS-e emitida não encontrada');
@@ -115,6 +117,17 @@ export class TransmitirNfseUseCase {
       recurso: `notas_fiscais_emitidas:${notaId}`,
       dadosNovos: { chaveAcesso: notaAtualizada.chaveAcesso, numeroNfse: notaAtualizada.numeroNfse },
     });
+
+    try {
+      const configuracaoLancamento = await this.notasEmitidasRepositorio.buscarConfiguracaoLancamentos(empresaId);
+      if (configuracaoLancamento && usuarioId) {
+        await this.gerarLancamento.executar(notaAtualizada, configuracaoLancamento, usuarioId);
+        await this.notasEmitidasRepositorio.marcarLancamentoEfetuado(notaId);
+      }
+    } catch {
+      // Best-effort: a transmissão já foi confirmada com sucesso ao ADN, o lançamento
+      // automático que falhar fica recuperável depois via botão manual "Efetuar lançamento".
+    }
 
     return notaAtualizada;
   }

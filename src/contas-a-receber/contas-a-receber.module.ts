@@ -35,6 +35,15 @@ import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-recebe
   // Contratos (Fase 6) reaproveitar 100% a lógica de partida dobrada + parcelamento em
   // vez de duplicar -- contrato com valor financeiro cria uma conta a receber real;
   // aditivo que muda valor/parcelamento cancela a antiga e cria uma nova.
-  exports: [CONTAS_RECEBER_REPOSITORIO, RegistrarRecebimentoUseCase, CriarContaReceberUseCase, CancelarContaReceberUseCase, RelancarLancamentoContaReceberUseCase],
+  exports: [
+    CONTAS_RECEBER_REPOSITORIO,
+    RegistrarRecebimentoUseCase,
+    CriarContaReceberUseCase,
+    CancelarContaReceberUseCase,
+    RelancarLancamentoContaReceberUseCase,
+    // Reaproveitado por EmissaoNfseModule (GerarLancamentoNfseEmitidaService) pra vincular a
+    // conta a receber recém-criada à NFS-e que gerou o lançamento automático.
+    VincularNotaFiscalEmitidaUseCase,
+  ],
 })
 export class ContasAReceberModule {}

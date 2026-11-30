@@ -49,6 +49,8 @@ export interface NotaFiscalEmitida {
   nfseSubstitutaId: string | null;
   /** Preenchido na criação do rascunho quando esta nota SUBSTITUI outra -- consultado pelo TransmitirNfseUseCase pra marcar a antiga como 'substituida' só quando ESTA transmitir com sucesso (o ADN só substitui de fato nesse momento, nunca na criação do rascunho). */
   substituiNfseEmitidaId: string | null;
+  /** 'com_lancamento' quando GerarLancamentoNfseEmitidaService já criou a conta a receber + lançamento em partida dobrada pra essa nota (automático ao emitir/conciliar, ou via botão manual "Efetuar lançamento" quando a configuração de contas não existia ainda). */
+  situacaoLancamento: 'sem_lancamento' | 'com_lancamento';
   criadoEm: string;
 }
 
