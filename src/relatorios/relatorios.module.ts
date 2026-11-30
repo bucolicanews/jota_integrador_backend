@@ -21,5 +21,8 @@ import { RelatoriosRepositorioSupabase } from './infraestrutura/relatorios.repos
     ObterRazaoUseCase,
     ObterFluxoCaixaUseCase,
   ],
+  // RELATORIOS_REPOSITORIO exportado pro módulo sped-contabil reaproveitar obterSaldosPeriodo
+  // (I155/J100/J150 do ECD precisam exatamente do mesmo saldo por conta que o Balanço/DRE já usam).
+  exports: [RELATORIOS_REPOSITORIO],
 })
 export class RelatoriosModule {}
