@@ -26,6 +26,10 @@ export interface ItemNotaFiscalExtraido {
   valorCofins: number;
   /** Mesmo domínio de códigos do cstPis, pra COFINS. */
   cstCofins: string | null;
+  /** imposto/IPI/IPITrib/vIPI -- 0 quando o item não tem IPI (produto não industrializado/não sujeito). */
+  valorIpi: number;
+  /** imposto/IPI/IPITrib/CST ou IPINT/CST -- bruto como veio, nunca normalizado. */
+  cstIpi: string | null;
   /** Reforma tributária -- quase sempre 0 em 2026 (fase de teste), capturado pra quando vier preenchido. */
   valorCbs: number;
   valorIbs: number;

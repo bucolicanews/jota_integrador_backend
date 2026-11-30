@@ -1,10 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
+import { CONTAS_PAGAR_REPOSITORIO, ContasPagarRepositorioPort } from '../../../contas-a-pagar/aplicacao/portas/contas-pagar-repositorio.port';
 import { ParcelaGerada } from '../../../contas-a-pagar/dominio/conta-pagar';
-import { CriarContaPagarUseCase } from '../../../contas-a-pagar/aplicacao/casos-de-uso/criar-conta-pagar.usecase';
 import { CriarContaReceberUseCase } from '../../../contas-a-receber/aplicacao/casos-de-uso/criar-conta-receber.usecase';
-import { LANCAMENTOS_REPOSITORIO, LancamentosRepositorioPort } from '../../../lancamentos-contabeis/aplicacao/portas/lancamentos-repositorio.port';
-import { NotaFiscalDetalhe, PagamentoNotaFiscalPersistido } from '../portas/notas-fiscais-repositorio.port';
+import { DadosNovaPartida, LANCAMENTOS_REPOSITORIO, LancamentosRepositorioPort } from '../../../lancamentos-contabeis/aplicacao/portas/lancamentos-repositorio.port';
+import { CFOPS_REPOSITORIO, CfopsRepositorioPort } from '../portas/cfops-repositorio.port';
+import { ItemNotaFiscalPersistido, NotaFiscalDetalhe, PagamentoNotaFiscalPersistido } from '../portas/notas-fiscais-repositorio.port';
 import { NOTAS_FISCAIS_REPOSITORIO, NotasFiscaisRepositorioPort } from '../portas/notas-fiscais-repositorio.port';
 
 /** tPag do manual NFe 4.0 -- só dinheiro físico é certeza imediata, sem nada a conciliar depois. */
@@ -35,28 +36,59 @@ function numeroDaParcela(numeroDuplicata: string, posicao: number): number {
   return Number.isFinite(numero) && numero > 0 ? numero : posicao + 1;
 }
 
+interface RateioCfop {
+  cfop: string;
+  contaDebitoId: string;
+  valor: number;
+}
+
+/** Agrupa os itens por CFOP e resolve a conta de débito configurada pra cada um -- lança
+ * BadRequestException nomeando o CFOP na primeira falta de configuração (nunca aprova
+ * parcial, nunca lança numa conta chute). O valor de cada grupo já vem líquido de IBS/CBS
+ * (esses vão pra "Impostos a Recuperar" quando configurada, calculado à parte). */
+async function ratearPorCfop(itens: ItemNotaFiscalPersistido[], empresaId: string, cfopsRepositorio: CfopsRepositorioPort): Promise<RateioCfop[]> {
+  const valorPorCfop = new Map<string, number>();
+  for (const item of itens) {
+    const valorLiquido = item.valorTotal - item.valorIbs - item.valorCbs;
+    valorPorCfop.set(item.cfop, (valorPorCfop.get(item.cfop) ?? 0) + valorLiquido);
+  }
+
+  const rateio: RateioCfop[] = [];
+  for (const [cfop, valor] of valorPorCfop) {
+    const config = await cfopsRepositorio.buscarConfiguracao(empresaId, cfop);
+    if (!config) {
+      throw new BadRequestException(`Nenhuma conta de lançamento configurada pro CFOP "${cfop}" (Configurações > Notas Fiscais > CFOP)`);
+    }
+    rateio.push({ cfop, contaDebitoId: config.contaDebitoId, valor });
+  }
+  return rateio;
+}
+
 /**
  * Único lugar que transforma uma nota 'capturada' em lançamento contábil de verdade --
  * nunca acontece sozinho na ingestão (IngerirNotaFiscalUseCase), sempre depende de revisão
- * humana explícita. Reaproveita CriarContaPagarUseCase/CriarContaReceberUseCase tal como
- * já existem (já criam conta+parcelas+lançamento em partida dobrada) com o modo
- * 'explicito' de parcelamento quando a nota tem duplicata real (cobr/dup).
+ * humana explícita.
  *
- * Saída sem duplicata (NFCe) tem 2 caminhos BEM diferentes, decididos aqui:
+ * ENTRADA (compra) -- reescrito pra ratear por CFOP (antes: 1 lançamento genérico pra nota
+ * inteira, nunca olhava item/CFOP): cria a conta a pagar direto pela porta (não mais via
+ * CriarContaPagarUseCase, que só aceita 1 par de conta -- aqui pode ter N contas de débito,
+ * 1 por CFOP distinto usado) e monta o lançamento manualmente, mesmo princípio do caminho
+ * "dinheiro à vista" da saída logo abaixo: N débitos (1 por CFOP + 1 de Impostos a Recuperar
+ * se a nota tiver IBS/CBS destacado e a conta estiver configurada) / 1 crédito (passivo
+ * fornecedores, valor total da nota).
+ *
+ * Saída sem duplicata (NFCe) continua com os 2 caminhos de sempre:
  * - 100% dinheiro à vista + conta de baixa configurada: NUNCA cria conta a receber --
  *   lança direto D Caixa/Banco / C Receita (1 lançamento só, origem 'notas_fiscais').
- *   Decisão do usuário: venda à vista não é "a receber", aparecer lá confundia (parecia
- *   venda a prazo mesmo marcada "Recebida").
- * - qualquer outro caso (cartão/PIX/transferência, sem config, ou pagamento não capturado):
- *   cai no fluxo normal de CriarContaReceberUseCase, fica "Aberta" pra baixa manual ou
- *   conciliação bancária depois -- nunca presumir recebido sem confirmação real.
+ * - qualquer outro caso: cai no fluxo normal de CriarContaReceberUseCase.
  */
 @Injectable()
 export class AprovarNotaFiscalUseCase {
   constructor(
     @Inject(NOTAS_FISCAIS_REPOSITORIO) private readonly repositorio: NotasFiscaisRepositorioPort,
+    @Inject(CONTAS_PAGAR_REPOSITORIO) private readonly contasPagarRepositorio: ContasPagarRepositorioPort,
     @Inject(LANCAMENTOS_REPOSITORIO) private readonly lancamentos: LancamentosRepositorioPort,
-    private readonly criarContaPagar: CriarContaPagarUseCase,
+    @Inject(CFOPS_REPOSITORIO) private readonly cfopsRepositorio: CfopsRepositorioPort,
     private readonly criarContaReceber: CriarContaReceberUseCase,
     private readonly auditoria: AuditoriaService,
   ) {}
@@ -85,13 +117,24 @@ export class AprovarNotaFiscalUseCase {
     let contaReceberId: string | null = null;
 
     if (nota.direcao === 'entrada') {
-      contaPagarId = await this.criarContaPagar.executar({
+      if (nota.itens.length === 0) {
+        throw new BadRequestException('Nota de entrada sem itens -- não há como ratear por CFOP');
+      }
+      const rateio = await ratearPorCfop(nota.itens, empresaId, this.cfopsRepositorio);
+      const totalImpostosRecuperar = nota.itens.reduce((soma, item) => soma + item.valorIbs + item.valorCbs, 0);
+      const segregaImpostosRecuperar = totalImpostosRecuperar > 0 && !!config.contaImpostosRecuperarId;
+
+      // Conta "representativa" no cabeçalho da conta a pagar -- só informativa (a conta de
+      // maior valor entre os CFOPs da nota); a verdade contábil fica nas partidas do lançamento.
+      const contaRepresentativa = rateio.reduce((maior, atual) => (atual.valor > maior.valor ? atual : maior), rateio[0]);
+
+      contaPagarId = await this.contasPagarRepositorio.criarComParcelas({
         empresaId,
         fornecedorId: nota.fornecedorId,
         fornecedor: nota.emitenteNome,
         descricao: this.descricao(nota),
         contaPatrimonialId: config.contaPatrimonialEntradaId,
-        contaResultadoId: config.contaResultadoEntradaId,
+        contaResultadoId: contaRepresentativa.contaDebitoId,
         dataEmissao,
         criadoPor: aprovadoPor,
         modo: temDuplicata ? 'explicito' : 'unico',
@@ -100,6 +143,22 @@ export class AprovarNotaFiscalUseCase {
         primeiroVencimento: temDuplicata ? parcelasExplicitas[0].dataVencimento : dataEmissao,
         intervaloDias: 0,
         parcelasExplicitas: temDuplicata ? parcelasExplicitas : undefined,
+      });
+
+      const partidas: DadosNovaPartida[] = rateio.map((item) => ({ contaId: item.contaDebitoId, tipo: 'debito', valor: item.valor }));
+      if (segregaImpostosRecuperar) {
+        partidas.push({ contaId: config.contaImpostosRecuperarId!, tipo: 'debito', valor: totalImpostosRecuperar });
+      }
+      partidas.push({ contaId: config.contaPatrimonialEntradaId, tipo: 'credito', valor: nota.valorTotal });
+
+      await this.lancamentos.criar({
+        empresaId,
+        dataCompetencia: dataEmissao,
+        historico: this.descricao(nota),
+        documentoReferencia: contaPagarId,
+        origem: 'contas_a_pagar',
+        partidas,
+        criadoPor: aprovadoPor,
       });
     } else if (!temDuplicata && config.contaRecebimentoVistaId && ehPagamentoIntegralDinheiro(nota.pagamentos)) {
       await this.lancamentos.criar({

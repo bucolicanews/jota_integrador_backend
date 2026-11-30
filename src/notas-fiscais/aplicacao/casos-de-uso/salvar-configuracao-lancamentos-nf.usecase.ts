@@ -22,6 +22,9 @@ export class SalvarConfiguracaoLancamentosNfUseCase {
     if (dados.contaRecebimentoVistaId) {
       await this.validarContaCaixaBanco(dados.empresaId, dados.contaRecebimentoVistaId);
     }
+    if (dados.contaImpostosRecuperarId) {
+      await this.validarConta(dados.empresaId, dados.contaImpostosRecuperarId, ['ativo']);
+    }
 
     await this.repositorio.salvarConfiguracaoLancamentos(dados);
 

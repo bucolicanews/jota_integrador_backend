@@ -73,6 +73,8 @@ export interface ConfiguracaoLancamentosNf {
   contaResultadoSaidaId: string;
   /** Conta Caixa/Banco usada pra baixar automaticamente a conta a receber de NFCe paga em dinheiro à vista -- null desativa a baixa automática (fica "Aberta" igual hoje, baixa manual). */
   contaRecebimentoVistaId: string | null;
+  /** Conta de ativo "Impostos a Recuperar (IBS/CBS)" -- null não segrega o crédito (valor cheio do item vai pra conta do CFOP, comportamento anterior preservado). */
+  contaImpostosRecuperarId: string | null;
 }
 
 export interface DadosSalvarConfiguracaoLancamentosNf {
@@ -82,6 +84,7 @@ export interface DadosSalvarConfiguracaoLancamentosNf {
   contaPatrimonialSaidaId: string;
   contaResultadoSaidaId: string;
   contaRecebimentoVistaId: string | null;
+  contaImpostosRecuperarId: string | null;
   atualizadoPor: string;
 }
 

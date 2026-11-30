@@ -68,6 +68,8 @@ interface LinhaItem {
   p_ibs_sn: string | null;
   p_cbs_sn: string | null;
   cst_ibs_cbs: string | null;
+  valor_ipi: number;
+  cst_ipi: string | null;
   imposto_bruto: unknown;
 }
 
@@ -92,13 +94,14 @@ interface LinhaConfig {
   conta_patrimonial_saida_id: string;
   conta_resultado_saida_id: string;
   conta_recebimento_vista_id: string | null;
+  conta_impostos_recuperar_id: string | null;
 }
 
 const COLUNAS_NOTA =
   'id, empresa_id, chave_acesso, modelo, direcao, numero, serie, data_emissao, c_stat, emitente_cnpj, emitente_nome, destinatario_documento, destinatario_nome, municipio_fato_gerador_ibge, uf_emitente, valor_total, fornecedor_id, cliente_id, conta_pagar_id, conta_receber_id, status, xml_storage_ref, motivo_rejeicao, aprovado_por, aprovado_em, criado_em';
 
 const COLUNAS_ITEM =
-  'id, nota_fiscal_id, numero_item, codigo_produto, descricao, ncm, cest, cfop, quantidade, valor_unitario, valor_total, cst_csosn, valor_icms, valor_icms_st, valor_pis, cst_pis, valor_cofins, cst_cofins, valor_cbs, valor_ibs, c_class_trib, c_ativ_sn, p_ibs_sn, p_cbs_sn, cst_ibs_cbs, imposto_bruto';
+  'id, nota_fiscal_id, numero_item, codigo_produto, descricao, ncm, cest, cfop, quantidade, valor_unitario, valor_total, cst_csosn, valor_icms, valor_icms_st, valor_pis, cst_pis, valor_cofins, cst_cofins, valor_cbs, valor_ibs, c_class_trib, c_ativ_sn, p_ibs_sn, p_cbs_sn, cst_ibs_cbs, valor_ipi, cst_ipi, imposto_bruto';
 
 const COLUNAS_PARCELA = 'id, numero_duplicata, data_vencimento, valor';
 
@@ -154,6 +157,8 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
         p_ibs_sn: item.pIBSSN,
         p_cbs_sn: item.pCBSSN,
         cst_ibs_cbs: item.cstIbsCbs,
+        valor_ipi: item.valorIpi,
+        cst_ipi: item.cstIpi,
         imposto_bruto: item.impostoBruto,
       })),
       p_parcelas: extraida.parcelas.map((parcela) => ({
@@ -257,7 +262,7 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
     const { data, error } = await this.supabase.admin
       .from('configuracoes_lancamentos_notas_fiscais')
       .select(
-        'empresa_id, conta_patrimonial_entrada_id, conta_resultado_entrada_id, conta_patrimonial_saida_id, conta_resultado_saida_id, conta_recebimento_vista_id',
+        'empresa_id, conta_patrimonial_entrada_id, conta_resultado_entrada_id, conta_patrimonial_saida_id, conta_resultado_saida_id, conta_recebimento_vista_id, conta_impostos_recuperar_id',
       )
       .eq('empresa_id', empresaId)
       .maybeSingle();
@@ -271,6 +276,7 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
       contaPatrimonialSaidaId: linha.conta_patrimonial_saida_id,
       contaResultadoSaidaId: linha.conta_resultado_saida_id,
       contaRecebimentoVistaId: linha.conta_recebimento_vista_id,
+      contaImpostosRecuperarId: linha.conta_impostos_recuperar_id,
     };
   }
 
@@ -282,6 +288,7 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
       conta_patrimonial_saida_id: dados.contaPatrimonialSaidaId,
       conta_resultado_saida_id: dados.contaResultadoSaidaId,
       conta_recebimento_vista_id: dados.contaRecebimentoVistaId,
+      conta_impostos_recuperar_id: dados.contaImpostosRecuperarId,
       atualizado_por: dados.atualizadoPor,
       atualizado_em: new Date().toISOString(),
     });
@@ -346,6 +353,8 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
       pIBSSN: linha.p_ibs_sn,
       pCBSSN: linha.p_cbs_sn,
       cstIbsCbs: linha.cst_ibs_cbs,
+      valorIpi: linha.valor_ipi,
+      cstIpi: linha.cst_ipi,
       impostoBruto: linha.imposto_bruto,
     };
   }

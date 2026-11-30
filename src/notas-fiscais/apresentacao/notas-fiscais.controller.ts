@@ -1,4 +1,5 @@
-import { Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { ExigirPermissao } from '../../auth/apresentacao/decorators/exigir-permissao.decorator';
 import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.decorator';
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
@@ -9,20 +10,31 @@ import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { AprovarNotaFiscalUseCase } from '../aplicacao/casos-de-uso/aprovar-nota-fiscal.usecase';
 import { BuscarConfiguracaoLancamentosNfUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nf.usecase';
+import { BuscarConfiguracaoEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-efd-contribuicoes.usecase';
+import { GerarEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/gerar-efd-contribuicoes.usecase';
 import { GerarTokenAgenteUseCase } from '../aplicacao/casos-de-uso/gerar-token-agente.usecase';
+import { ListarCfopsUseCase } from '../aplicacao/casos-de-uso/listar-cfops.usecase';
+import { ListarConfiguracoesLancamentoCfopUseCase } from '../aplicacao/casos-de-uso/listar-configuracoes-lancamento-cfop.usecase';
 import { ListarNotasFiscaisPendentesUseCase } from '../aplicacao/casos-de-uso/listar-notas-fiscais-pendentes.usecase';
 import { ListarItensApuracaoTributariaUseCase, ItemApuracaoTributaria } from '../aplicacao/casos-de-uso/listar-itens-apuracao-tributaria.usecase';
 import { ListarNotasFiscaisPorPeriodoUseCase } from '../aplicacao/casos-de-uso/listar-notas-fiscais-por-periodo.usecase';
+import { ObterApuracaoFiscalPeriodoUseCase, ItemAgregadoApuracaoFiscal } from '../aplicacao/casos-de-uso/obter-apuracao-fiscal-periodo.usecase';
 import { ObterDetalheNotaFiscalUseCase } from '../aplicacao/casos-de-uso/obter-detalhe-nota-fiscal.usecase';
 import { ObterStatusAgenteUseCase } from '../aplicacao/casos-de-uso/obter-status-agente.usecase';
 import { ObterUrlDownloadAgenteUseCase } from '../aplicacao/casos-de-uso/obter-url-download-agente.usecase';
 import { ObterUrlXmlNotaFiscalUseCase } from '../aplicacao/casos-de-uso/obter-url-xml-nota-fiscal.usecase';
 import { RejeitarNotaFiscalUseCase } from '../aplicacao/casos-de-uso/rejeitar-nota-fiscal.usecase';
 import { RevogarTokenAgenteUseCase } from '../aplicacao/casos-de-uso/revogar-token-agente.usecase';
+import { SalvarConfiguracaoEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-efd-contribuicoes.usecase';
+import { SalvarConfiguracaoLancamentoCfopUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamento-cfop.usecase';
 import { SalvarConfiguracaoLancamentosNfUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamentos-nf.usecase';
 import { AgenteNotasFiscais } from '../aplicacao/portas/agentes-notas-fiscais-repositorio.port';
+import { Cfop, ConfiguracaoLancamentoCfop } from '../dominio/cfop';
+import { ConfiguracaoEfdContribuicoes } from '../aplicacao/portas/efd-contribuicoes-repositorio.port';
 import { ConfiguracaoLancamentosNf, NotaFiscalDetalhe, NotaFiscalResumo } from '../aplicacao/portas/notas-fiscais-repositorio.port';
 import { RejeitarNotaFiscalDto } from './dto/rejeitar-nota-fiscal.dto';
+import { SalvarConfiguracaoEfdContribuicoesDto } from './dto/salvar-configuracao-efd-contribuicoes.dto';
+import { SalvarConfiguracaoLancamentoCfopDto } from './dto/salvar-configuracao-lancamento-cfop.dto';
 import { SalvarConfiguracaoLancamentosNfDto } from './dto/salvar-configuracao-lancamentos-nf.dto';
 
 @Controller('empresas/:empresaId/notas-fiscais')
@@ -43,6 +55,13 @@ export class NotasFiscaisController {
     private readonly obterStatusAgente: ObterStatusAgenteUseCase,
     private readonly obterUrlDownloadAgente: ObterUrlDownloadAgenteUseCase,
     private readonly listarItensApuracaoTributaria: ListarItensApuracaoTributariaUseCase,
+    private readonly obterApuracaoFiscalPeriodo: ObterApuracaoFiscalPeriodoUseCase,
+    private readonly listarCfops: ListarCfopsUseCase,
+    private readonly listarConfiguracoesLancamentoCfop: ListarConfiguracoesLancamentoCfopUseCase,
+    private readonly salvarConfiguracaoLancamentoCfop: SalvarConfiguracaoLancamentoCfopUseCase,
+    private readonly buscarConfiguracaoEfd: BuscarConfiguracaoEfdContribuicoesUseCase,
+    private readonly salvarConfiguracaoEfd: SalvarConfiguracaoEfdContribuicoesUseCase,
+    private readonly gerarEfdContribuicoes: GerarEfdContribuicoesUseCase,
   ) {}
 
   @Get('apuracao-tributaria')
@@ -131,9 +150,123 @@ export class NotasFiscaisController {
       contaPatrimonialSaidaId: dto.contaPatrimonialSaidaId,
       contaResultadoSaidaId: dto.contaResultadoSaidaId,
       contaRecebimentoVistaId: dto.contaRecebimentoVistaId ?? null,
+      contaImpostosRecuperarId: dto.contaImpostosRecuperarId ?? null,
       atualizadoPor: usuarioAtual.id,
     });
     return { ok: true };
+  }
+
+  @Get('apuracao-fiscal')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async obterApuracaoFiscalRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('dataInicio') dataInicio: string,
+    @Query('dataFim') dataFim: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ItemAgregadoApuracaoFiscal[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.obterApuracaoFiscalPeriodo.executar(empresaId, dataInicio, dataFim);
+  }
+
+  @Get('cfops')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async listarCfopsRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<Cfop[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.listarCfops.executar();
+  }
+
+  @Get('configuracao-lancamento-cfop')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async listarConfiguracoesLancamentoCfopRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoLancamentoCfop[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.listarConfiguracoesLancamentoCfop.executar(empresaId);
+  }
+
+  @Put('configuracao-lancamento-cfop')
+  @ExigirPermissao('notas_fiscais:editar')
+  async salvarConfiguracaoLancamentoCfopRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: SalvarConfiguracaoLancamentoCfopDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.salvarConfiguracaoLancamentoCfop.executar({
+      empresaId,
+      cfop: dto.cfop,
+      contaDebitoId: dto.contaDebitoId,
+      atualizadoPor: usuarioAtual.id,
+    });
+    return { ok: true };
+  }
+
+  @Get('configuracao-efd-contribuicoes')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async obterConfiguracaoEfdContribuicoesRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoEfdContribuicoes | null> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.buscarConfiguracaoEfd.executar(empresaId);
+  }
+
+  @Put('configuracao-efd-contribuicoes')
+  @ExigirPermissao('notas_fiscais:editar')
+  async salvarConfiguracaoEfdContribuicoesRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: SalvarConfiguracaoEfdContribuicoesDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.salvarConfiguracaoEfd.executar({
+      empresaId,
+      uf: dto.uf ?? null,
+      inscricaoEstadual: dto.inscricaoEstadual ?? null,
+      indicadorAtividade: dto.indicadorAtividade,
+      regimeApuracao: dto.regimeApuracao,
+      contabilistaNome: dto.contabilistaNome ?? null,
+      contabilistaCpf: dto.contabilistaCpf ?? null,
+      contabilistaCrc: dto.contabilistaCrc ?? null,
+      codVersaoLeiaute: dto.codVersaoLeiaute,
+      atualizadoPor: usuarioAtual.id,
+    });
+    return { ok: true };
+  }
+
+  @Get('efd-contribuicoes')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async gerarEfdContribuicoesRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('competencia') competencia: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+    @Res() res: Response,
+  ): Promise<void> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    if (!/^\d{4}-\d{2}$/.test(competencia ?? '')) {
+      throw new BadRequestException('competencia deve estar no formato AAAA-MM');
+    }
+    const { conteudo, avisos } = await this.gerarEfdContribuicoes.executar(empresaId, competencia);
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'text/plain; charset=ISO-8859-1',
+        'Content-Disposition': `attachment; filename="efd-contribuicoes-${competencia}.txt"`,
+        'X-Avisos-Geracao': encodeURIComponent(JSON.stringify(avisos)),
+        'Access-Control-Expose-Headers': 'X-Avisos-Geracao',
+      })
+      .send(Buffer.from(conteudo, 'latin1'));
   }
 
   @Post('agente/token')

@@ -67,11 +67,13 @@ function extrairPisCofins(imposto: any): { valorPis: number; cstPis: string | nu
 
 /**
  * IBSCBS (reforma tributária) não é polimórfico como ICMS/PIS/COFINS -- é um grupo de nome
- * fixo, com vIBS/vCBS quase sempre ausentes ou zerados nos XML reais de 2026 (fase de
- * teste). cClassTrib é direto em IBSCBS (Grupo UB); pIBSSN/pCBSSN (NT 2026.005, Simples
- * Nacional) vêm 1 nível mais profundo, no subgrupo gTribSN/gIBSSN e gTribSN/gCBSSN --
- * confirmado contra a NT via pesquisa web em 2026-11-20, não contra o XSD oficial
- * diretamente; CONFERIR antes de usar o resultado em declaração real.
+ * fixo. Estrutura CONFIRMADA contra a NT 2025.002 (RTC) oficial em 2026-11-30: `IBSCBS` tem
+ * `CST`/`cClassTrib` direto, e um subgrupo `gIBSCBS` (vBC, `gIBSUF.vIBSUF`, `gIBSMun.vIBSMun`,
+ * `vIBS` = soma de UF+Mun, `gCBS.vCBS`) -- a versão anterior deste parser (2026-11-20, só
+ * pesquisa web) lia `gIBSUF`/`gCBS` direto em `IBSCBS`, pulando o nível `gIBSCBS` -- sempre
+ * dava 0 em qualquer XML real. Fallback pros paths antigos mantido só por segurança (XML de
+ * ERP não-conformante), nunca a fonte primária. pIBSSN/pCBSSN (NT 2026.005, Simples Nacional)
+ * em `gTribSN.gIBSSN`/`gTribSN.gCBSSN` -- isso sim já estava certo.
  */
 function extrairIbsCbs(imposto: any): {
   valorCbs: number;
@@ -83,15 +85,28 @@ function extrairIbsCbs(imposto: any): {
 } {
   const ibscbs = imposto?.IBSCBS;
   if (!ibscbs) return { valorCbs: 0, valorIbs: 0, cClassTrib: null, cstIbsCbs: null, pIBSSN: null, pCBSSN: null };
+  const gIBSCBS = ibscbs.gIBSCBS ?? {};
   return {
-    valorCbs: paraNumero(ibscbs.gCBS?.vCBS ?? ibscbs.vCBS),
-    valorIbs: paraNumero(ibscbs.gIBSUF?.vIBSUF ?? ibscbs.gIBS?.vIBS ?? ibscbs.vIBS),
+    valorCbs: paraNumero(gIBSCBS.gCBS?.vCBS ?? ibscbs.gCBS?.vCBS ?? ibscbs.vCBS),
+    valorIbs: paraNumero(gIBSCBS.vIBS ?? ibscbs.gIBSUF?.vIBSUF ?? ibscbs.gIBS?.vIBS ?? ibscbs.vIBS),
     cClassTrib: ibscbs.cClassTrib ?? null,
-    // CST-IBS/CBS -- par obrigatório do cClassTrib no mesmo Grupo UB, confirmado via
-    // pesquisa web em 2026-11-20 (não contra o XSD oficial diretamente).
     cstIbsCbs: ibscbs.CST ?? null,
     pIBSSN: ibscbs.gTribSN?.gIBSSN?.pIBSSN ?? null,
     pCBSSN: ibscbs.gTribSN?.gCBSSN?.pCBSSN ?? null,
+  };
+}
+
+/** IPI (imposto/IPI) tem 2 grupos filhos possíveis: `IPITrib` (tributado, carrega vIPI) e
+ * `IPINT` (não tributado -- isento/suspenso/imune, sem vIPI). Mesmo princípio polimórfico de
+ * extrairIcms, mas só 2 variantes em vez de várias. */
+function extrairIpi(imposto: any): { valorIpi: number; cstIpi: string | null } {
+  const ipi = imposto?.IPI;
+  if (!ipi) return { valorIpi: 0, cstIpi: null };
+  const dados = ipi.IPITrib ?? ipi.IPINT ?? null;
+  if (!dados) return { valorIpi: 0, cstIpi: null };
+  return {
+    valorIpi: paraNumero(dados.vIPI),
+    cstIpi: dados.CST ?? null,
   };
 }
 
@@ -101,6 +116,7 @@ function extrairItem(det: any): ItemNotaFiscalExtraido {
   const icms = extrairIcms(imposto);
   const pisCofins = extrairPisCofins(imposto);
   const ibscbs = extrairIbsCbs(imposto);
+  const ipi = extrairIpi(imposto);
 
   return {
     numeroItem: Number(det['@_nItem']),
@@ -126,6 +142,8 @@ function extrairItem(det: any): ItemNotaFiscalExtraido {
     cstIbsCbs: ibscbs.cstIbsCbs,
     pIBSSN: ibscbs.pIBSSN,
     pCBSSN: ibscbs.pCBSSN,
+    valorIpi: ipi.valorIpi,
+    cstIpi: ipi.cstIpi,
     impostoBruto: imposto,
   };
 }

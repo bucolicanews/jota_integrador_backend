@@ -17,4 +17,9 @@ export class SalvarConfiguracaoLancamentosNfDto {
   @IsOptional()
   @IsUUID()
   contaRecebimentoVistaId?: string | null;
+
+  /** Opcional -- null/ausente não segrega crédito de IBS/CBS na compra (valor cheio do item vai pra conta do CFOP). */
+  @IsOptional()
+  @IsUUID()
+  contaImpostosRecuperarId?: string | null;
 }
