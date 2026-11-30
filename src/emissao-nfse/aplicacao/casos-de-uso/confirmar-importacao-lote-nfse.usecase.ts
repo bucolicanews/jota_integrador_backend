@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
 import { parseNotasFiscaisExternas } from '../../../notas-servico/dominio/parser-notas-fiscais-externas';
-import { GerarLancamentoNfseEmitidaService } from '../../dominio/gerar-lancamento-nfse-emitida.service';
+import { GerarLancamentoNfseEmitidaService, ModoRecebimentoNfse } from '../../dominio/gerar-lancamento-nfse-emitida.service';
 import { StorageNfseEmitidaService } from '../../infraestrutura/storage-nfse-emitida.service';
 import { NOTAS_FISCAIS_EMITIDAS_REPOSITORIO, NotasFiscaisEmitidasRepositorioPort } from '../portas/notas-fiscais-emitidas-repositorio.port';
 
@@ -10,6 +10,7 @@ const TOLERANCIA_VALOR = 0.01;
 export interface ParImportacaoLote {
   notaId: string;
   numeroNfse: string;
+  modoRecebimento: ModoRecebimentoNfse;
 }
 
 /** Aplica de fato a conciliação escolhida na prévia (PreVisualizarImportacaoLoteNfseUseCase) --
@@ -73,7 +74,7 @@ export class ConfirmarImportacaoLoteNfseUseCase {
         try {
           const configuracao = await this.repositorio.buscarConfiguracaoLancamentos(empresaId);
           if (configuracao) {
-            await this.gerarLancamento.executar(notaAtualizada, configuracao, usuarioId);
+            await this.gerarLancamento.executar(notaAtualizada, configuracao, usuarioId, par.modoRecebimento);
             await this.repositorio.marcarLancamentoEfetuado(par.notaId);
           }
         } catch {

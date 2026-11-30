@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
-import { GerarLancamentoNfseEmitidaService } from '../../dominio/gerar-lancamento-nfse-emitida.service';
+import { GerarLancamentoNfseEmitidaService, ModoRecebimentoNfse } from '../../dominio/gerar-lancamento-nfse-emitida.service';
 import { NOTAS_FISCAIS_EMITIDAS_REPOSITORIO, NotasFiscaisEmitidasRepositorioPort } from '../portas/notas-fiscais-emitidas-repositorio.port';
 
 /** Botão manual de fallback -- usado quando a nota já está 'emitida'/'conciliada_externamente'
@@ -15,7 +15,7 @@ export class EfetuarLancamentoNfseUseCase {
     private readonly auditoria: AuditoriaService,
   ) {}
 
-  async executar(notaId: string, empresaId: string, usuarioId: string): Promise<{ contaReceberId: string }> {
+  async executar(notaId: string, empresaId: string, usuarioId: string, modoRecebimento: ModoRecebimentoNfse): Promise<{ contaReceberId: string | null }> {
     const nota = await this.repositorio.buscarPorId(notaId, empresaId);
     if (!nota) {
       throw new NotFoundException('NFS-e emitida não encontrada');
@@ -32,7 +32,7 @@ export class EfetuarLancamentoNfseUseCase {
       throw new BadRequestException('Configure as contas de lançamento da NFS-e antes de efetuar o lançamento (Configurações > NFS-e)');
     }
 
-    const contaReceberId = await this.gerarLancamento.executar(nota, configuracao, usuarioId);
+    const contaReceberId = await this.gerarLancamento.executar(nota, configuracao, usuarioId, modoRecebimento);
     await this.repositorio.marcarLancamentoEfetuado(notaId);
 
     await this.auditoria.registrar({

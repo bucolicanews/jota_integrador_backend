@@ -178,6 +178,21 @@ export class LancamentosRepositorioSupabase implements LancamentosRepositorioPor
     return (count ?? 0) > 0;
   }
 
+  async buscarIdAtivoPorDocumentoReferencia(documentoReferencia: string): Promise<string | null> {
+    const { data, error } = await this.supabase.admin
+      .from('lancamentos_contabeis')
+      .select('id')
+      .eq('documento_referencia', documentoReferencia)
+      .neq('origem', 'estorno')
+      .eq('estornado', false)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao buscar lançamento do documento: ${error.message}`);
+    }
+    return data?.id ?? null;
+  }
+
   private async buscarPartidas(lancamentoId: string): Promise<PartidaLancamento[]> {
     const mapa = await this.buscarPartidasDeVarios([lancamentoId]);
     return mapa.get(lancamentoId) ?? [];

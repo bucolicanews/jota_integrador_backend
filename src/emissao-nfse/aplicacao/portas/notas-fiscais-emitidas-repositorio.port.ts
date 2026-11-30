@@ -43,12 +43,15 @@ export interface ConfiguracaoLancamentosNfse {
   empresaId: string;
   contaAtivoId: string;
   contaReceitaId: string;
+  /** Opcional -- se preenchida, GerarLancamentoNfseEmitidaService pode lançar direto aqui (Débito Caixa/Banco, Crédito receita) quando o contador marcar a nota como recebida à vista, em vez de criar Contas a Receber. */
+  contaCaixaId: string | null;
 }
 
 export interface DadosSalvarConfiguracaoLancamentosNfse {
   empresaId: string;
   contaAtivoId: string;
   contaReceitaId: string;
+  contaCaixaId: string | null;
   atualizadoPor: string;
 }
 
@@ -63,6 +66,8 @@ export interface NotasFiscaisEmitidasRepositorioPort {
   marcarCanceladaOuSubstituida(id: string, situacao: 'cancelada' | 'substituida', nfseSubstitutaId: string | null): Promise<void>;
   /** Chamado só pelo ConfirmarImportacaoLoteNfseUseCase, sobre uma nota em 'rascunho'/'falha_transmissao' -- seta situacao='conciliada_externamente'. */
   registrarConciliacaoExterna(id: string, dados: DadosConciliacaoExterna): Promise<NotaFiscalEmitida>;
+  /** Chamado só pelo ExcluirConciliacaoNfseUseCase, sobre uma nota 'conciliada_externamente' -- desfaz a conciliação (volta pra 'rascunho', limpa chave/número/xml e situacao_lancamento) pra poder reimportar. Nunca mexe no lançamento/conta a receber -- isso é responsabilidade do usecase, chamado antes. */
+  reverterConciliacaoExterna(id: string): Promise<void>;
   /** Chamado por GerarLancamentoNfseEmitidaService (via gatilho automático ou EfetuarLancamentoNfseUseCase) depois que a conta a receber + lançamento já existem. */
   marcarLancamentoEfetuado(id: string): Promise<void>;
   buscarConfiguracaoLancamentos(empresaId: string): Promise<ConfiguracaoLancamentosNfse | null>;

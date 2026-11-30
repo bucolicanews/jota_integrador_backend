@@ -1,4 +1,4 @@
-import { IsUUID } from 'class-validator';
+import { IsOptional, IsUUID } from 'class-validator';
 
 export class SalvarConfiguracaoLancamentosNfseDto {
   @IsUUID()
@@ -6,4 +6,8 @@ export class SalvarConfiguracaoLancamentosNfseDto {
 
   @IsUUID()
   contaReceitaId: string;
+
+  @IsOptional()
+  @IsUUID()
+  contaCaixaId?: string | null;
 }

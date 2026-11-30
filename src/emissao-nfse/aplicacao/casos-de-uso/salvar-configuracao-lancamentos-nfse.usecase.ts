@@ -22,6 +22,9 @@ export class SalvarConfiguracaoLancamentosNfseUseCase {
   async executar(dados: DadosSalvarConfiguracaoLancamentosNfse): Promise<void> {
     await this.validarConta(dados.empresaId, dados.contaAtivoId, 'ativo');
     await this.validarConta(dados.empresaId, dados.contaReceitaId, 'receita');
+    if (dados.contaCaixaId) {
+      await this.validarContaCaixaBanco(dados.empresaId, dados.contaCaixaId);
+    }
 
     await this.repositorio.salvarConfiguracaoLancamentos(dados);
 
@@ -44,6 +47,19 @@ export class SalvarConfiguracaoLancamentosNfseUseCase {
     }
     if (conta.grupo !== grupoEsperado) {
       throw new BadRequestException(`Esperava uma conta do grupo "${grupoEsperado}", recebeu "${conta.grupo}"`);
+    }
+  }
+
+  private async validarContaCaixaBanco(empresaId: string, contaId: string): Promise<void> {
+    const conta = await this.planoContas.buscarPorId(contaId);
+    if (!conta || conta.empresaId !== empresaId) {
+      throw new NotFoundException('Conta contábil não encontrada');
+    }
+    if (conta.sintetica) {
+      throw new BadRequestException('Conta sintética não recebe lançamento direto');
+    }
+    if (!conta.contaCaixaBanco) {
+      throw new BadRequestException('A conta de recebimento à vista precisa estar marcada como Caixa/Banco no plano de contas');
     }
   }
 }

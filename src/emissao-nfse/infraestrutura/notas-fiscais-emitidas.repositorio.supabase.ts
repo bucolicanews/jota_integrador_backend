@@ -15,9 +15,10 @@ interface LinhaConfigLancamentosNfse {
   empresa_id: string;
   conta_ativo_id: string;
   conta_receita_id: string;
+  conta_caixa_id: string | null;
 }
 
-const COLUNAS_CONFIG_LANCAMENTOS = 'empresa_id, conta_ativo_id, conta_receita_id';
+const COLUNAS_CONFIG_LANCAMENTOS = 'empresa_id, conta_ativo_id, conta_receita_id, conta_caixa_id';
 
 interface LinhaNotaFiscalEmitida {
   id: string;
@@ -217,6 +218,23 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
     return this.mapear(data as LinhaNotaFiscalEmitida);
   }
 
+  async reverterConciliacaoExterna(id: string): Promise<void> {
+    const { error } = await this.supabase.admin
+      .from('notas_fiscais_emitidas')
+      .update({
+        situacao: 'rascunho',
+        chave_acesso: null,
+        numero_nfse: null,
+        xml_nfse_ref: null,
+        situacao_lancamento: 'sem_lancamento',
+      })
+      .eq('id', id);
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao reverter conciliação externa: ${error.message}`);
+    }
+  }
+
   async marcarLancamentoEfetuado(id: string): Promise<void> {
     const { error } = await this.supabase.admin.from('notas_fiscais_emitidas').update({ situacao_lancamento: 'com_lancamento' }).eq('id', id);
 
@@ -239,6 +257,7 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
       empresaId: linha.empresa_id,
       contaAtivoId: linha.conta_ativo_id,
       contaReceitaId: linha.conta_receita_id,
+      contaCaixaId: linha.conta_caixa_id,
     };
   }
 
@@ -247,6 +266,7 @@ export class NotasFiscaisEmitidasRepositorioSupabase implements NotasFiscaisEmit
       empresa_id: dados.empresaId,
       conta_ativo_id: dados.contaAtivoId,
       conta_receita_id: dados.contaReceitaId,
+      conta_caixa_id: dados.contaCaixaId,
       atualizado_por: dados.atualizadoPor,
       atualizado_em: new Date().toISOString(),
     });

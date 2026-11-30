@@ -72,6 +72,8 @@ export interface LancamentosRepositorioPort {
    * lançamento" -- nunca conta o próprio lançamento de estorno como "ativo".
    */
   existeLancamentoAtivoParaDocumento(documentoReferencia: string): Promise<boolean>;
+  /** Mesmo filtro de existeLancamentoAtivoParaDocumento, mas devolve o id pra poder estornar -- usado por fluxos de exclusão/desfazer (ex: ExcluirConciliacaoNfseUseCase) que precisam estornar antes de reverter o documento de origem. null se não achar nenhum ativo. */
+  buscarIdAtivoPorDocumentoReferencia(documentoReferencia: string): Promise<string | null>;
   /** Marca `pendente_conciliacao=true` -- update direto (não passa por `criar_lancamento_contabil`, é metadado, não afeta partida dobrada). */
   marcarPendenteConciliacao(id: string): Promise<void>;
 }

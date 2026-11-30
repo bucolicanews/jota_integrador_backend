@@ -4,6 +4,7 @@ import { ClientesModule } from '../clientes/clientes.module';
 import { ContasAReceberModule } from '../contas-a-receber/contas-a-receber.module';
 import { CreditosModule } from '../creditos/creditos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
+import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
 import { GeradorDanfseClient } from '../notas-servico/infraestrutura/gerador-danfse.client';
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
 import { BuscarConfiguracaoLancamentosNfseUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nfse.usecase';
@@ -14,11 +15,13 @@ import { CriarRascunhoNfseUseCase } from './aplicacao/casos-de-uso/criar-rascunh
 import { CriarSerieUseCase } from './aplicacao/casos-de-uso/criar-serie.usecase';
 import { EditarRascunhoNfseUseCase } from './aplicacao/casos-de-uso/editar-rascunho-nfse.usecase';
 import { EfetuarLancamentoNfseUseCase } from './aplicacao/casos-de-uso/efetuar-lancamento-nfse.usecase';
+import { ExcluirConciliacaoNfseUseCase } from './aplicacao/casos-de-uso/excluir-conciliacao-nfse.usecase';
 import { GerarDanfseNfseEmitidaUseCase } from './aplicacao/casos-de-uso/gerar-danfse-nfse-emitida.usecase';
 import { ListarNfseEmitidasUseCase } from './aplicacao/casos-de-uso/listar-nfse-emitidas.usecase';
 import { ListarServicosFiscaisUseCase } from './aplicacao/casos-de-uso/listar-servicos-fiscais.usecase';
 import { ListarSeriesUseCase } from './aplicacao/casos-de-uso/listar-series.usecase';
 import { ObterDetalheNfseEmitidaUseCase } from './aplicacao/casos-de-uso/obter-detalhe-nfse-emitida.usecase';
+import { ObterUrlXmlNfseEmitidaUseCase } from './aplicacao/casos-de-uso/obter-url-xml-nfse-emitida.usecase';
 import { PreVisualizarImportacaoLoteNfseUseCase } from './aplicacao/casos-de-uso/pre-visualizar-importacao-lote-nfse.usecase';
 import { SalvarConfiguracaoLancamentosNfseUseCase } from './aplicacao/casos-de-uso/salvar-configuracao-lancamentos-nfse.usecase';
 import { SubstituirNfseUseCase } from './aplicacao/casos-de-uso/substituir-nfse.usecase';
@@ -48,7 +51,7 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
   // ContasAReceberModule/PlanoDeContasModule -- GerarLancamentoNfseEmitidaService (lançamento
   // automático na emissão) e validação das contas na config de lançamentos. Mesmo padrão de
   // NotasFiscaisModule.
-  imports: [EmpresasModule, CertificadosModule, CreditosModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule],
+  imports: [EmpresasModule, CertificadosModule, CreditosModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule],
   controllers: [EmpresaServicosFiscaisController, SeriesRpsDpsController, EmissaoNfseController],
   providers: [
     { provide: EMPRESA_SERVICOS_FISCAIS_REPOSITORIO, useClass: EmpresaServicosFiscaisRepositorioSupabase },
@@ -76,6 +79,8 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
     SalvarConfiguracaoLancamentosNfseUseCase,
     PreVisualizarImportacaoLoteNfseUseCase,
     ConfirmarImportacaoLoteNfseUseCase,
+    ExcluirConciliacaoNfseUseCase,
+    ObterUrlXmlNfseEmitidaUseCase,
   ],
 })
 export class EmissaoNfseModule {}

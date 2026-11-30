@@ -121,7 +121,9 @@ export class TransmitirNfseUseCase {
     try {
       const configuracaoLancamento = await this.notasEmitidasRepositorio.buscarConfiguracaoLancamentos(empresaId);
       if (configuracaoLancamento && usuarioId) {
-        await this.gerarLancamento.executar(notaAtualizada, configuracaoLancamento, usuarioId);
+        // Sempre 'aprazo' -- transmissão é síncrona e automática, não há contador presente
+        // nesse momento pra confirmar se o cliente já pagou à vista.
+        await this.gerarLancamento.executar(notaAtualizada, configuracaoLancamento, usuarioId, 'aprazo');
         await this.notasEmitidasRepositorio.marcarLancamentoEfetuado(notaId);
       }
     } catch {

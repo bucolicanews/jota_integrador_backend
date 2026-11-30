@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, IsUUID } from 'class-validator';
+import { IsIn, IsNotEmpty, IsString, IsUUID } from 'class-validator';
 
 export class ParNotaFiscalLoteDto {
   @IsUUID()
@@ -7,4 +7,7 @@ export class ParNotaFiscalLoteDto {
   @IsString()
   @IsNotEmpty()
   numeroNfse: string;
+
+  @IsIn(['avista', 'aprazo'])
+  modoRecebimento: 'avista' | 'aprazo';
 }
