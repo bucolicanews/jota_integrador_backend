@@ -26,6 +26,10 @@ export const MODULOS_LICENCIAVEIS = [
   'contas_a_receber',
   'plano_contas',
   'tarefas',
+  // Fiscal/Contábil/Contribuições juntos numa chave só (decisão 2026-12-01) -- SPED Fiscal
+  // (EFD ICMS/IPI), SPED Contábil (ECD) e SPED Contribuições (EFD PIS/COFINS) sempre
+  // liberados/revogados em conjunto, nunca granular por obrigação.
+  'sped',
 ] as const;
 
 /** Regra de negócio pura -- mesmo que o CHECK do banco já garanta, revalidar aqui (Zero Trust, docs/SEGURANCA.md). */

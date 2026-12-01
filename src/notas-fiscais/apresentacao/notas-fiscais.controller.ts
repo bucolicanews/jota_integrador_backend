@@ -36,6 +36,8 @@ import { Cfop, ConfiguracaoLancamentoCfop } from '../dominio/cfop';
 import { ConfiguracaoEfdContribuicoes } from '../aplicacao/portas/efd-contribuicoes-repositorio.port';
 import { ConfiguracaoEfdIcmsIpi } from '../aplicacao/portas/efd-icms-ipi-repositorio.port';
 import { ConfiguracaoLancamentosNf, NotaFiscalDetalhe, NotaFiscalResumo } from '../aplicacao/portas/notas-fiscais-repositorio.port';
+import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
+import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { RejeitarNotaFiscalDto } from './dto/rejeitar-nota-fiscal.dto';
 import { SalvarConfiguracaoEfdContribuicoesDto } from './dto/salvar-configuracao-efd-contribuicoes.dto';
 import { SalvarConfiguracaoEfdIcmsIpiDto } from './dto/salvar-configuracao-efd-icms-ipi.dto';
@@ -43,7 +45,7 @@ import { SalvarConfiguracaoLancamentoCfopDto } from './dto/salvar-configuracao-l
 import { SalvarConfiguracaoLancamentosNfDto } from './dto/salvar-configuracao-lancamentos-nf.dto';
 
 @Controller('empresas/:empresaId/notas-fiscais')
-@UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard)
+@UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard, ModulosGuard)
 export class NotasFiscaisController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
@@ -218,6 +220,7 @@ export class NotasFiscaisController {
   }
 
   @Get('configuracao-efd-contribuicoes')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:visualizar')
   async obterConfiguracaoEfdContribuicoesRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
@@ -229,6 +232,7 @@ export class NotasFiscaisController {
   }
 
   @Put('configuracao-efd-contribuicoes')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:editar')
   async salvarConfiguracaoEfdContribuicoesRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
@@ -253,6 +257,7 @@ export class NotasFiscaisController {
   }
 
   @Get('efd-contribuicoes')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:visualizar')
   async gerarEfdContribuicoesRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
@@ -278,6 +283,7 @@ export class NotasFiscaisController {
   }
 
   @Get('configuracao-efd-icms-ipi')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:visualizar')
   async obterConfiguracaoEfdIcmsIpiRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
@@ -289,6 +295,7 @@ export class NotasFiscaisController {
   }
 
   @Put('configuracao-efd-icms-ipi')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:editar')
   async salvarConfiguracaoEfdIcmsIpiRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
@@ -310,6 +317,7 @@ export class NotasFiscaisController {
   }
 
   @Get('efd-icms-ipi')
+  @ExigirModulo('sped')
   @ExigirPermissao('notas_fiscais:visualizar')
   async gerarEfdIcmsIpiRota(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,

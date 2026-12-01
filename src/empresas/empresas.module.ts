@@ -3,6 +3,7 @@ import { PagbankModule } from '../common/pagbank/pagbank.module';
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
 import { AtualizarEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-empresa.usecase';
 import { AtualizarModoAcessoSerproUseCase } from './aplicacao/casos-de-uso/atualizar-modo-acesso-serpro.usecase';
+import { AtualizarModulosLiberadosEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-modulos-liberados-empresa.usecase';
 import { AtualizarPagbankContaEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-pagbank-conta-empresa.usecase';
 import { BloquearEmpresaUseCase } from './aplicacao/casos-de-uso/bloquear-empresa.usecase';
 import { CorrigirCnpjEmpresaUseCase } from './aplicacao/casos-de-uso/corrigir-cnpj-empresa.usecase';
@@ -28,6 +29,7 @@ import { EmpresasRepositorioSupabase } from './infraestrutura/empresas.repositor
     ObterEmpresaInternaUseCase,
     AtualizarEmpresaUseCase,
     AtualizarModoAcessoSerproUseCase,
+    AtualizarModulosLiberadosEmpresaUseCase,
     AtualizarPagbankContaEmpresaUseCase,
     BloquearEmpresaUseCase,
     DesbloquearEmpresaUseCase,

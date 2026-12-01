@@ -22,6 +22,7 @@ import { ehPapelDePlataforma, Papel } from '../../auth/dominio/papel';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { AtualizarEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-empresa.usecase';
 import { AtualizarModoAcessoSerproUseCase } from '../aplicacao/casos-de-uso/atualizar-modo-acesso-serpro.usecase';
+import { AtualizarModulosLiberadosEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-modulos-liberados-empresa.usecase';
 import { BloquearEmpresaUseCase } from '../aplicacao/casos-de-uso/bloquear-empresa.usecase';
 import { CorrigirCnpjEmpresaUseCase } from '../aplicacao/casos-de-uso/corrigir-cnpj-empresa.usecase';
 import { TransferirCarteiraEmpresaUseCase } from '../aplicacao/casos-de-uso/transferir-carteira-empresa.usecase';
@@ -32,6 +33,7 @@ import { ObterEmpresaUseCase } from '../aplicacao/casos-de-uso/obter-empresa.use
 import { Empresa } from '../aplicacao/portas/empresas-repositorio.port';
 import { AtualizarEmpresaDto } from './dto/atualizar-empresa.dto';
 import { AtualizarModoAcessoSerproDto } from './dto/atualizar-modo-acesso-serpro.dto';
+import { AtualizarModulosLiberadosEmpresaDto } from './dto/atualizar-modulos-liberados-empresa.dto';
 import { BloquearEmpresaDto } from './dto/bloquear-empresa.dto';
 import { CorrigirCnpjEmpresaDto } from './dto/corrigir-cnpj-empresa.dto';
 import { TransferirCarteiraEmpresaDto } from './dto/transferir-carteira-empresa.dto';
@@ -49,6 +51,7 @@ export class EmpresasController {
     private readonly desbloquearEmpresa: DesbloquearEmpresaUseCase,
     private readonly corrigirCnpjEmpresa: CorrigirCnpjEmpresaUseCase,
     private readonly transferirCarteiraEmpresa: TransferirCarteiraEmpresaUseCase,
+    private readonly atualizarModulosLiberados: AtualizarModulosLiberadosEmpresaUseCase,
     private readonly supabase: SupabaseService,
   ) {}
 
@@ -165,6 +168,17 @@ export class EmpresasController {
     const { data, error } = await this.supabase.admin.rpc('empresa_modulos_liberados', { p_empresa_id: id });
     if (error) throw new InternalServerErrorException(`Falha ao consultar módulos liberados: ${error.message}`);
     return { modulos: (data as string[]) ?? [] };
+  }
+
+  /** Admin-only -- override aditivo sobre planos.modulos (via assinatura), só efeito em
+   * empresa tipo='cliente'. Nunca revoga o que o plano já concede, só soma. */
+  @Patch(':id/modulos-liberados')
+  @Papeis(Papel.SUPER_ADMIN, Papel.ADMIN_FINANCEIRO, Papel.ADMIN_SUPORTE)
+  async atualizarModulosLiberadosRota(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AtualizarModulosLiberadosEmpresaDto,
+  ): Promise<Empresa> {
+    return this.atualizarModulosLiberados.executar(id, dto.modulos);
   }
 
   @Patch(':id/modo-acesso-serpro')

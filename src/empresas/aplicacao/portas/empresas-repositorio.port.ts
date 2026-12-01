@@ -38,6 +38,8 @@ export interface Empresa {
   bancoPagbankId: string | null;
   /** Alternativa a bancoPagbankId pra empresa sem o módulo "bancos" liberado -- aponta direto pra uma conta do Plano de Contas (núcleo, sem módulo), mesmo papel de destino do lançamento automático. Mutuamente exclusivo com bancoPagbankId na prática (webhook usa bancoPagbankId se presente, senão este). */
   contaContabilPagbankId: string | null;
+  /** Override aditivo sobre planos.modulos (via assinatura ativa) -- só tem efeito pra empresas tipo='cliente'. Editável só pelo admin, ver empresa_tem_modulo (SQL). */
+  modulosLiberados: string[];
 }
 
 export interface DadosNovaEmpresa {
@@ -83,6 +85,8 @@ export interface EmpresasRepositorioPort {
   atualizarCnpj(id: string, cnpj: string): Promise<void>;
   /** Transferir a empresa pra outra carteira (mudar contador_id) -- ação admin-only, sempre auditada, fora de `atualizar()` de propósito. */
   atualizarContadorId(id: string, contadorId: string): Promise<void>;
+  /** Override de módulos liberados (aditivo sobre o plano) -- ação admin-only, fora de `atualizar()` de propósito, mesmo padrão de ContadoresRepositorioPort.atualizarModulosLiberados. */
+  atualizarModulosLiberados(id: string, modulos: string[]): Promise<void>;
   atualizarModoAcessoSerpro(id: string, modo: ModoAcessoSerpro): Promise<void>;
   marcarBloqueio(id: string, bloqueado: boolean, motivo: string | null, executadoPorId: string): Promise<void>;
   /** Cadastro manual da conta PagBank própria da empresa + banco padrão de conciliação -- mesmo padrão de contadores.pagbankAccountId. */

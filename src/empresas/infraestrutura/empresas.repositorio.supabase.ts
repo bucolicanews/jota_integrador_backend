@@ -30,10 +30,11 @@ interface LinhaEmpresa {
   pagbank_account_id: string | null;
   banco_pagbank_id: string | null;
   conta_contabil_pagbank_id: string | null;
+  modulos_liberados: string[];
 }
 
 const COLUNAS_SELECT =
-  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id';
+  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id, modulos_liberados';
 
 @Injectable()
 export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
@@ -275,6 +276,14 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     }
   }
 
+  async atualizarModulosLiberados(id: string, modulos: string[]): Promise<void> {
+    const { error } = await this.supabase.admin.from('empresas').update({ modulos_liberados: modulos }).eq('id', id);
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao atualizar módulos liberados da empresa: ${error.message}`);
+    }
+  }
+
   async atualizarModoAcessoSerpro(id: string, modo: ModoAcessoSerpro): Promise<void> {
     const { error } = await this.supabase.admin
       .from('empresas')
@@ -333,6 +342,7 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       pagbankAccountId: linha.pagbank_account_id,
       bancoPagbankId: linha.banco_pagbank_id,
       contaContabilPagbankId: linha.conta_contabil_pagbank_id,
+      modulosLiberados: linha.modulos_liberados,
     };
   }
 

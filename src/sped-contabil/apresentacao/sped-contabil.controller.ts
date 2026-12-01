@@ -7,6 +7,8 @@ import { PermissoesGuard } from '../../auth/apresentacao/guards/permissoes.guard
 import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.guard';
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { Papel } from '../../auth/dominio/papel';
+import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
+import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { BuscarConfiguracaoEcdUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-ecd.usecase';
 import { GerarEcdUseCase } from '../aplicacao/casos-de-uso/gerar-ecd.usecase';
@@ -15,7 +17,8 @@ import { ConfiguracaoEcd } from '../aplicacao/portas/ecd-repositorio.port';
 import { SalvarConfiguracaoEcdDto } from './dto/salvar-configuracao-ecd.dto';
 
 @Controller('empresas/:empresaId/sped-contabil')
-@UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard)
+@UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard, ModulosGuard)
+@ExigirModulo('sped')
 export class SpedContabilController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,

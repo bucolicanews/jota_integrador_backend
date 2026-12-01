@@ -1,19 +1,10 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { MODULOS_LICENCIAVEIS } from '../../../planos/dominio/plano';
 import {
   CONTADORES_REPOSITORIO,
   Contador,
   ContadoresRepositorioPort,
 } from '../portas/contadores-repositorio.port';
-
-export const CHAVES_MODULO_VALIDAS = [
-  'conciliacao_bancaria',
-  'bancos',
-  'fiscal',
-  'protocolos',
-  'contratos',
-  'documentos_societarios',
-  'relatorios',
-];
 
 /** Admin-only -- controla o que o escritório PRÓPRIO do contador pode usar, nunca empresa-cliente da carteira (essas continuam via plano da assinatura). */
 @Injectable()
@@ -23,7 +14,7 @@ export class AtualizarModulosLiberadosContadorUseCase {
   ) {}
 
   async executar(contadorId: string, modulos: string[]): Promise<Contador> {
-    const invalidos = modulos.filter((m) => !CHAVES_MODULO_VALIDAS.includes(m));
+    const invalidos = modulos.filter((m) => !(MODULOS_LICENCIAVEIS as readonly string[]).includes(m));
     if (invalidos.length > 0) {
       throw new BadRequestException(`Módulo(s) inválido(s): ${invalidos.join(', ')}`);
     }
