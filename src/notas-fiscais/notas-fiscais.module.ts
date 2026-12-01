@@ -8,8 +8,10 @@ import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
 import { AprovarNotaFiscalUseCase } from './aplicacao/casos-de-uso/aprovar-nota-fiscal.usecase';
 import { BuscarConfiguracaoEfdContribuicoesUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-efd-contribuicoes.usecase';
+import { BuscarConfiguracaoEfdIcmsIpiUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-efd-icms-ipi.usecase';
 import { BuscarConfiguracaoLancamentosNfUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nf.usecase';
 import { GerarEfdContribuicoesUseCase } from './aplicacao/casos-de-uso/gerar-efd-contribuicoes.usecase';
+import { GerarEfdIcmsIpiUseCase } from './aplicacao/casos-de-uso/gerar-efd-icms-ipi.usecase';
 import { GerarTokenAgenteUseCase } from './aplicacao/casos-de-uso/gerar-token-agente.usecase';
 import { IngerirNotaFiscalUseCase } from './aplicacao/casos-de-uso/ingerir-nota-fiscal.usecase';
 import { ListarCfopsUseCase } from './aplicacao/casos-de-uso/listar-cfops.usecase';
@@ -25,11 +27,13 @@ import { ObterUrlXmlNotaFiscalUseCase } from './aplicacao/casos-de-uso/obter-url
 import { RejeitarNotaFiscalUseCase } from './aplicacao/casos-de-uso/rejeitar-nota-fiscal.usecase';
 import { RevogarTokenAgenteUseCase } from './aplicacao/casos-de-uso/revogar-token-agente.usecase';
 import { SalvarConfiguracaoEfdContribuicoesUseCase } from './aplicacao/casos-de-uso/salvar-configuracao-efd-contribuicoes.usecase';
+import { SalvarConfiguracaoEfdIcmsIpiUseCase } from './aplicacao/casos-de-uso/salvar-configuracao-efd-icms-ipi.usecase';
 import { SalvarConfiguracaoLancamentoCfopUseCase } from './aplicacao/casos-de-uso/salvar-configuracao-lancamento-cfop.usecase';
 import { SalvarConfiguracaoLancamentosNfUseCase } from './aplicacao/casos-de-uso/salvar-configuracao-lancamentos-nf.usecase';
 import { AGENTES_NOTAS_FISCAIS_REPOSITORIO } from './aplicacao/portas/agentes-notas-fiscais-repositorio.port';
 import { CFOPS_REPOSITORIO } from './aplicacao/portas/cfops-repositorio.port';
 import { EFD_CONTRIBUICOES_REPOSITORIO } from './aplicacao/portas/efd-contribuicoes-repositorio.port';
+import { EFD_ICMS_IPI_REPOSITORIO } from './aplicacao/portas/efd-icms-ipi-repositorio.port';
 import { NOTAS_FISCAIS_REPOSITORIO } from './aplicacao/portas/notas-fiscais-repositorio.port';
 import { IngestaoNotasFiscaisController } from './apresentacao/ingestao-notas-fiscais.controller';
 import { NotasFiscaisController } from './apresentacao/notas-fiscais.controller';
@@ -37,6 +41,7 @@ import { AgentesNotasFiscaisRepositorioSupabase } from './infraestrutura/agentes
 import { TokenAgenteGuard } from './infraestrutura/auth/token-agente.guard';
 import { CfopsRepositorioSupabase } from './infraestrutura/cfops.repositorio.supabase';
 import { EfdContribuicoesRepositorioSupabase } from './infraestrutura/efd-contribuicoes.repositorio.supabase';
+import { EfdIcmsIpiRepositorioSupabase } from './infraestrutura/efd-icms-ipi.repositorio.supabase';
 import { NotasFiscaisRepositorioSupabase } from './infraestrutura/notas-fiscais.repositorio.supabase';
 import { StorageNotasFiscaisService } from './infraestrutura/storage-notas-fiscais.service';
 
@@ -55,6 +60,7 @@ import { StorageNotasFiscaisService } from './infraestrutura/storage-notas-fisca
     { provide: AGENTES_NOTAS_FISCAIS_REPOSITORIO, useClass: AgentesNotasFiscaisRepositorioSupabase },
     { provide: CFOPS_REPOSITORIO, useClass: CfopsRepositorioSupabase },
     { provide: EFD_CONTRIBUICOES_REPOSITORIO, useClass: EfdContribuicoesRepositorioSupabase },
+    { provide: EFD_ICMS_IPI_REPOSITORIO, useClass: EfdIcmsIpiRepositorioSupabase },
     StorageNotasFiscaisService,
     TokenAgenteGuard,
     IngerirNotaFiscalUseCase,
@@ -78,6 +84,9 @@ import { StorageNotasFiscaisService } from './infraestrutura/storage-notas-fisca
     BuscarConfiguracaoEfdContribuicoesUseCase,
     SalvarConfiguracaoEfdContribuicoesUseCase,
     GerarEfdContribuicoesUseCase,
+    BuscarConfiguracaoEfdIcmsIpiUseCase,
+    SalvarConfiguracaoEfdIcmsIpiUseCase,
+    GerarEfdIcmsIpiUseCase,
   ],
   // NOTAS_FISCAIS_REPOSITORIO exportado pro módulo apuracao-simples reaproveitar
   // listarPorPeriodo (RBT12 deriva receita de comercio_industria das notas de saída

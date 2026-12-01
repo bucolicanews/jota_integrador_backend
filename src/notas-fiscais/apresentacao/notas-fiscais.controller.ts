@@ -11,7 +11,9 @@ import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../em
 import { AprovarNotaFiscalUseCase } from '../aplicacao/casos-de-uso/aprovar-nota-fiscal.usecase';
 import { BuscarConfiguracaoLancamentosNfUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nf.usecase';
 import { BuscarConfiguracaoEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-efd-contribuicoes.usecase';
+import { BuscarConfiguracaoEfdIcmsIpiUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-efd-icms-ipi.usecase';
 import { GerarEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/gerar-efd-contribuicoes.usecase';
+import { GerarEfdIcmsIpiUseCase } from '../aplicacao/casos-de-uso/gerar-efd-icms-ipi.usecase';
 import { GerarTokenAgenteUseCase } from '../aplicacao/casos-de-uso/gerar-token-agente.usecase';
 import { ListarCfopsUseCase } from '../aplicacao/casos-de-uso/listar-cfops.usecase';
 import { ListarConfiguracoesLancamentoCfopUseCase } from '../aplicacao/casos-de-uso/listar-configuracoes-lancamento-cfop.usecase';
@@ -26,14 +28,17 @@ import { ObterUrlXmlNotaFiscalUseCase } from '../aplicacao/casos-de-uso/obter-ur
 import { RejeitarNotaFiscalUseCase } from '../aplicacao/casos-de-uso/rejeitar-nota-fiscal.usecase';
 import { RevogarTokenAgenteUseCase } from '../aplicacao/casos-de-uso/revogar-token-agente.usecase';
 import { SalvarConfiguracaoEfdContribuicoesUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-efd-contribuicoes.usecase';
+import { SalvarConfiguracaoEfdIcmsIpiUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-efd-icms-ipi.usecase';
 import { SalvarConfiguracaoLancamentoCfopUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamento-cfop.usecase';
 import { SalvarConfiguracaoLancamentosNfUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-lancamentos-nf.usecase';
 import { AgenteNotasFiscais } from '../aplicacao/portas/agentes-notas-fiscais-repositorio.port';
 import { Cfop, ConfiguracaoLancamentoCfop } from '../dominio/cfop';
 import { ConfiguracaoEfdContribuicoes } from '../aplicacao/portas/efd-contribuicoes-repositorio.port';
+import { ConfiguracaoEfdIcmsIpi } from '../aplicacao/portas/efd-icms-ipi-repositorio.port';
 import { ConfiguracaoLancamentosNf, NotaFiscalDetalhe, NotaFiscalResumo } from '../aplicacao/portas/notas-fiscais-repositorio.port';
 import { RejeitarNotaFiscalDto } from './dto/rejeitar-nota-fiscal.dto';
 import { SalvarConfiguracaoEfdContribuicoesDto } from './dto/salvar-configuracao-efd-contribuicoes.dto';
+import { SalvarConfiguracaoEfdIcmsIpiDto } from './dto/salvar-configuracao-efd-icms-ipi.dto';
 import { SalvarConfiguracaoLancamentoCfopDto } from './dto/salvar-configuracao-lancamento-cfop.dto';
 import { SalvarConfiguracaoLancamentosNfDto } from './dto/salvar-configuracao-lancamentos-nf.dto';
 
@@ -62,6 +67,9 @@ export class NotasFiscaisController {
     private readonly buscarConfiguracaoEfd: BuscarConfiguracaoEfdContribuicoesUseCase,
     private readonly salvarConfiguracaoEfd: SalvarConfiguracaoEfdContribuicoesUseCase,
     private readonly gerarEfdContribuicoes: GerarEfdContribuicoesUseCase,
+    private readonly buscarConfiguracaoEfdIcmsIpi: BuscarConfiguracaoEfdIcmsIpiUseCase,
+    private readonly salvarConfiguracaoEfdIcmsIpi: SalvarConfiguracaoEfdIcmsIpiUseCase,
+    private readonly gerarEfdIcmsIpi: GerarEfdIcmsIpiUseCase,
   ) {}
 
   @Get('apuracao-tributaria')
@@ -263,6 +271,63 @@ export class NotasFiscaisController {
       .set({
         'Content-Type': 'text/plain; charset=ISO-8859-1',
         'Content-Disposition': `attachment; filename="efd-contribuicoes-${competencia}.txt"`,
+        'X-Avisos-Geracao': encodeURIComponent(JSON.stringify(avisos)),
+        'Access-Control-Expose-Headers': 'X-Avisos-Geracao',
+      })
+      .send(Buffer.from(conteudo, 'latin1'));
+  }
+
+  @Get('configuracao-efd-icms-ipi')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async obterConfiguracaoEfdIcmsIpiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoEfdIcmsIpi | null> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.buscarConfiguracaoEfdIcmsIpi.executar(empresaId);
+  }
+
+  @Put('configuracao-efd-icms-ipi')
+  @ExigirPermissao('notas_fiscais:editar')
+  async salvarConfiguracaoEfdIcmsIpiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: SalvarConfiguracaoEfdIcmsIpiDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.salvarConfiguracaoEfdIcmsIpi.executar({
+      empresaId,
+      uf: dto.uf ?? null,
+      inscricaoEstadual: dto.inscricaoEstadual ?? null,
+      indicadorAtividade: dto.indicadorAtividade,
+      indicadorPerfil: dto.indicadorPerfil,
+      codVersaoLeiaute: dto.codVersaoLeiaute,
+      atualizadoPor: usuarioAtual.id,
+    });
+    return { ok: true };
+  }
+
+  @Get('efd-icms-ipi')
+  @ExigirPermissao('notas_fiscais:visualizar')
+  async gerarEfdIcmsIpiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('competencia') competencia: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+    @Res() res: Response,
+  ): Promise<void> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    if (!/^\d{4}-\d{2}$/.test(competencia ?? '')) {
+      throw new BadRequestException('competencia deve estar no formato AAAA-MM');
+    }
+    const { conteudo, avisos } = await this.gerarEfdIcmsIpi.executar(empresaId, competencia);
+    res
+      .status(200)
+      .set({
+        'Content-Type': 'text/plain; charset=ISO-8859-1',
+        'Content-Disposition': `attachment; filename="efd-icms-ipi-${competencia}.txt"`,
         'X-Avisos-Geracao': encodeURIComponent(JSON.stringify(avisos)),
         'Access-Control-Expose-Headers': 'X-Avisos-Geracao',
       })
