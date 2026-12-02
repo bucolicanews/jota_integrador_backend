@@ -6,6 +6,7 @@ import { ListarMensagensUseCase } from './aplicacao/casos-de-uso/listar-mensagen
 import { MarcarComoLidaUseCase } from './aplicacao/casos-de-uso/marcar-como-lida.usecase';
 import { ObterDetalheMensagemUseCase } from './aplicacao/casos-de-uso/obter-detalhe-mensagem.usecase';
 import { SincronizarMensagensUseCase } from './aplicacao/casos-de-uso/sincronizar-mensagens.usecase';
+import { ConsultarIndicadorMensagensNovasUseCase } from './aplicacao/casos-de-uso/consultar-indicador-mensagens-novas.usecase';
 import { MENSAGENS_CAIXA_POSTAL_REPOSITORIO } from './aplicacao/portas/mensagens-caixa-postal-repositorio.port';
 import { CaixaPostalController } from './apresentacao/caixa-postal.controller';
 import { MensagensCaixaPostalRepositorioSupabase } from './infraestrutura/mensagens-caixa-postal.repositorio.supabase';
@@ -24,6 +25,7 @@ import { StorageMensagensCaixaPostalService } from './infraestrutura/storage-men
     ListarMensagensUseCase,
     ObterDetalheMensagemUseCase,
     MarcarComoLidaUseCase,
+    ConsultarIndicadorMensagensNovasUseCase,
   ],
 })
 export class CaixaPostalModule {}

@@ -25,6 +25,7 @@ import { ListarMensagensUseCase } from '../aplicacao/casos-de-uso/listar-mensage
 import { MarcarComoLidaUseCase } from '../aplicacao/casos-de-uso/marcar-como-lida.usecase';
 import { ObterDetalheMensagemUseCase } from '../aplicacao/casos-de-uso/obter-detalhe-mensagem.usecase';
 import { SincronizarMensagensUseCase } from '../aplicacao/casos-de-uso/sincronizar-mensagens.usecase';
+import { ConsultarIndicadorMensagensNovasUseCase, IndicadorMensagensNovas } from '../aplicacao/casos-de-uso/consultar-indicador-mensagens-novas.usecase';
 import { MensagemCaixaPostal } from '../aplicacao/portas/mensagens-caixa-postal-repositorio.port';
 
 @Controller('empresas/:empresaId/caixa-postal')
@@ -37,6 +38,7 @@ export class CaixaPostalController {
     private readonly listarMensagens: ListarMensagensUseCase,
     private readonly obterDetalhe: ObterDetalheMensagemUseCase,
     private readonly marcarComoLida: MarcarComoLidaUseCase,
+    private readonly consultarIndicadorMensagensNovas: ConsultarIndicadorMensagensNovasUseCase,
   ) {}
 
   @Get()
@@ -55,6 +57,17 @@ export class CaixaPostalController {
   ): Promise<{ sincronizadas: number }> {
     await this.exigirPosse(empresaId, usuarioAtual);
     return this.sincronizarMensagens.executar(empresaId);
+  }
+
+  /** INNOVAMSG63 -- indicador rápido de mensagens novas, sem listar (mais barato que `sincronizar`). */
+  @Get('indicador-mensagens-novas')
+  async indicadorMensagensNovas(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ indicador: IndicadorMensagensNovas }> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    const indicador = await this.consultarIndicadorMensagensNovas.executar(empresaId);
+    return { indicador };
   }
 
   @Get('mensagens/:mensagemId')

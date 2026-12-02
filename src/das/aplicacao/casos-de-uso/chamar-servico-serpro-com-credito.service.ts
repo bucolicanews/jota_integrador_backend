@@ -18,6 +18,8 @@ export interface ParametrosChamadaServicoSerpro {
   custoOperacao: string;
   motivo: string;
   funcionalidade?: FuncionalidadeSerpro;
+  /** Só tem efeito em ambiente trial -- ver comentário de `montarEnvelope` (dominio/serpro.ts). */
+  documentoTrial?: string;
 }
 
 export interface ResultadoChamadaServicoSerpro {
@@ -68,6 +70,7 @@ export class ChamarServicoSerproComCreditoService {
         contribuinteCnpj: empresa.cnpj,
         dados: params.dados,
         funcionalidade: params.funcionalidade,
+        documentoTrial: params.documentoTrial,
       });
       sucesso = resposta.sucesso;
       corpo = resposta.corpo;

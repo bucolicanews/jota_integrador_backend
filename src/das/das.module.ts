@@ -25,6 +25,12 @@ import { GerarProvisaoDasUseCase } from './aplicacao/casos-de-uso/gerar-provisao
 import { GerarProvisaoManualDasUseCase } from './aplicacao/casos-de-uso/gerar-provisao-manual-das.usecase';
 import { ChamarServicoSerproComCreditoService } from './aplicacao/casos-de-uso/chamar-servico-serpro-com-credito.service';
 import { TransmitirDeclaracaoPgdasdUseCase } from './aplicacao/casos-de-uso/transmitir-declaracao-pgdasd.usecase';
+import { ConsultarUltimaDeclaracaoPgdasdUseCase } from './aplicacao/casos-de-uso/consultar-ultima-declaracao-pgdasd.usecase';
+import { GerarDasCodigoBarrasMeiUseCase } from './aplicacao/casos-de-uso/gerar-das-codigo-barras-mei.usecase';
+import { AtualizarBeneficioMeiUseCase } from './aplicacao/casos-de-uso/atualizar-beneficio-mei.usecase';
+import { ConsultarDividaAtivaMeiUseCase } from './aplicacao/casos-de-uso/consultar-divida-ativa-mei.usecase';
+import { EmitirComprovanteArrecadacaoUseCase } from './aplicacao/casos-de-uso/emitir-comprovante-arrecadacao.usecase';
+import { ContarDocumentosArrecadacaoUseCase } from './aplicacao/casos-de-uso/contar-documentos-arrecadacao.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -72,6 +78,12 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     GerarProvisaoManualDasUseCase,
     ChamarServicoSerproComCreditoService,
     TransmitirDeclaracaoPgdasdUseCase,
+    ConsultarUltimaDeclaracaoPgdasdUseCase,
+    GerarDasCodigoBarrasMeiUseCase,
+    AtualizarBeneficioMeiUseCase,
+    ConsultarDividaAtivaMeiUseCase,
+    EmitirComprovanteArrecadacaoUseCase,
+    ContarDocumentosArrecadacaoUseCase,
     DasSincronizacaoCron,
   ],
 })

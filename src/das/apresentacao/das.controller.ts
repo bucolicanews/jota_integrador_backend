@@ -1,4 +1,5 @@
-import { Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.decorator';
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
 import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.guard';
@@ -27,6 +28,14 @@ import { ResultadoTransmissaoPgdasd, TransmitirDeclaracaoPgdasdUseCase } from '.
 import { SincronizarDasDto } from './dto/sincronizar-das.dto';
 import { SalvarConfiguracaoLancamentosDasDto } from './dto/salvar-configuracao-lancamentos-das.dto';
 import { ResolverBaixaDasDto } from './dto/resolver-baixa-das.dto';
+import { GerarDasCodigoBarrasMeiDto } from './dto/gerar-das-codigo-barras-mei.dto';
+import { AtualizarBeneficioMeiDto } from './dto/atualizar-beneficio-mei.dto';
+import { ConsultarUltimaDeclaracaoPgdasdUseCase, UltimaDeclaracaoPgdasd } from '../aplicacao/casos-de-uso/consultar-ultima-declaracao-pgdasd.usecase';
+import { GerarDasCodigoBarrasMeiUseCase, DasCodigoBarrasMei } from '../aplicacao/casos-de-uso/gerar-das-codigo-barras-mei.usecase';
+import { AtualizarBeneficioMeiUseCase, ResultadoAtualizacaoBeneficio } from '../aplicacao/casos-de-uso/atualizar-beneficio-mei.usecase';
+import { ConsultarDividaAtivaMeiUseCase, DebitoDividaAtivaMei } from '../aplicacao/casos-de-uso/consultar-divida-ativa-mei.usecase';
+import { EmitirComprovanteArrecadacaoUseCase } from '../aplicacao/casos-de-uso/emitir-comprovante-arrecadacao.usecase';
+import { ContarDocumentosArrecadacaoUseCase } from '../aplicacao/casos-de-uso/contar-documentos-arrecadacao.usecase';
 
 @Controller('empresas/:empresaId/das')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -47,6 +56,12 @@ export class DasController {
     private readonly resolverBaixa: ResolverBaixaDasUseCase,
     private readonly gerarProvisaoManual: GerarProvisaoManualDasUseCase,
     private readonly transmitirDeclaracaoPgdasd: TransmitirDeclaracaoPgdasdUseCase,
+    private readonly consultarUltimaDeclaracao: ConsultarUltimaDeclaracaoPgdasdUseCase,
+    private readonly gerarDasCodigoBarrasMei: GerarDasCodigoBarrasMeiUseCase,
+    private readonly atualizarBeneficioMei: AtualizarBeneficioMeiUseCase,
+    private readonly consultarDividaAtivaMei: ConsultarDividaAtivaMeiUseCase,
+    private readonly emitirComprovanteArrecadacao: EmitirComprovanteArrecadacaoUseCase,
+    private readonly contarDocumentosArrecadacao: ContarDocumentosArrecadacaoUseCase,
   ) {}
 
   @Get()
@@ -205,6 +220,82 @@ export class DasController {
   ): Promise<{ contaPagarId: string }> {
     await this.exigirPosse(empresaId, usuarioAtual);
     return this.gerarProvisaoManual.executar(empresaId, dasId);
+  }
+
+  /** CONSULTIMADECREC14 (PGDASD) -- consulta avulsa, sem saber se existe/qual é o número da declaração. */
+  @Get('pgdasd/ultima-declaracao')
+  async ultimaDeclaracaoPgdasd(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('periodoApuracao') periodoApuracao: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<UltimaDeclaracaoPgdasd> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!periodoApuracao) throw new BadRequestException('periodoApuracao é obrigatório (AAAAMM)');
+    return this.consultarUltimaDeclaracao.executar(empresaId, periodoApuracao);
+  }
+
+  /** GERARDASCODBARRA22 (PGMEI) -- DAS só com código de barras, sem PDF. */
+  @Post('mei/codigo-barras')
+  async codigoBarrasMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: GerarDasCodigoBarrasMeiDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<DasCodigoBarrasMei> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.gerarDasCodigoBarrasMei.executar(empresaId, dto.periodoApuracao, dto.dataConsolidacao);
+  }
+
+  /** ATUBENEFICIO23 (PGMEI) -- atualiza indicador de benefício por período. */
+  @Post('mei/beneficio')
+  async beneficioMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: AtualizarBeneficioMeiDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ResultadoAtualizacaoBeneficio[]> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.atualizarBeneficioMei.executar(empresaId, dto.anoCalendario, dto.infoBeneficio);
+  }
+
+  /** DIVIDAATIVA24 (PGMEI) -- consulta dívida ativa por ano-calendário. */
+  @Get('mei/divida-ativa')
+  async dividaAtivaMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('anoCalendario') anoCalendario: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<DebitoDividaAtivaMei[]> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!anoCalendario) throw new BadRequestException('anoCalendario é obrigatório (AAAA)');
+    return this.consultarDividaAtivaMei.executar(empresaId, anoCalendario);
+  }
+
+  /** COMPARRECADACAO72 (PAGTOWEB) -- emite o comprovante de arrecadação em PDF, sempre de novo (nunca cacheado). */
+  @Get('pagtoweb/comprovante')
+  async comprovanteArrecadacao(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('numeroDocumento') numeroDocumento: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!numeroDocumento) throw new BadRequestException('numeroDocumento é obrigatório');
+    const pdfBase64 = await this.emitirComprovanteArrecadacao.executar(empresaId, numeroDocumento);
+    if (!pdfBase64) throw new NotFoundException('SERPRO não devolveu o comprovante nesta tentativa');
+    res
+      .status(200)
+      .set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="comprovante-${numeroDocumento}.pdf"` })
+      .send(Buffer.from(pdfBase64, 'base64'));
+  }
+
+  /** CONTACONSDOCARRPG73 (PAGTOWEB) -- conta documentos de arrecadação pagos, com filtros opcionais. */
+  @Get('pagtoweb/contar-documentos')
+  async contarDocumentos(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('dataInicio') dataInicio: string | undefined,
+    @Query('dataFim') dataFim: string | undefined,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<unknown> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.contarDocumentosArrecadacao.executar(empresaId, { dataInicio, dataFim });
   }
 
   private async exigirPosse(empresaId: string, usuarioAtual: UsuarioAutenticado): Promise<void> {

@@ -4,6 +4,7 @@ import { CreditosModule } from '../creditos/creditos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { ConsultarCcmeiUseCase } from './aplicacao/casos-de-uso/consultar-ccmei.usecase';
 import { ObterUrlCcmeiUseCase } from './aplicacao/casos-de-uso/obter-url-ccmei.usecase';
+import { EmitirCcmeiUseCase } from './aplicacao/casos-de-uso/emitir-ccmei.usecase';
 import { TestarConexaoSerproUseCase } from './aplicacao/casos-de-uso/testar-conexao-serpro.usecase';
 import { CCMEI_REPOSITORIO } from './aplicacao/portas/ccmei-repositorio.port';
 import { CONSULTAS_SERPRO_REPOSITORIO } from './aplicacao/portas/consultas-serpro-repositorio.port';
@@ -34,6 +35,7 @@ import { VerificarAcessoSerproSupabase } from './infraestrutura/verificar-acesso
     StorageCcmeiService,
     ConsultarCcmeiUseCase,
     ObterUrlCcmeiUseCase,
+    EmitirCcmeiUseCase,
     TestarConexaoSerproUseCase,
   ],
   // Exportados pra caixa_postal/ reusar a mesma checagem de acesso + gateway + log de

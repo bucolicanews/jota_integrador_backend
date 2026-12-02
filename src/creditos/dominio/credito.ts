@@ -16,6 +16,11 @@ export const CUSTO_POR_OPERACAO: Record<string, number> = {
   CCMEI: 1,
   CONSULTA_PAGAMENTO_DAS: 1,
   PROCURACOES: 1,
+  // Serviços SERPRO novos (2026-12-02) sem classe de preço já existente -- ação
+  // genuinamente diferente das já catalogadas, preço próprio em vez de emprestar de outra.
+  ATUALIZAR_BENEFICIO_MEI: 2,
+  CONSULTA_DIVIDA_ATIVA: 1,
+  COMPROVANTE_ARRECADACAO: 1,
 };
 
 export function custoDaOperacao(tipoOperacao: string): number {

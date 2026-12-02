@@ -6,6 +6,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -23,6 +24,7 @@ import {
 } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { ConsultarCcmeiUseCase } from '../aplicacao/casos-de-uso/consultar-ccmei.usecase';
 import { ObterUrlCcmeiUseCase } from '../aplicacao/casos-de-uso/obter-url-ccmei.usecase';
+import { EmitirCcmeiUseCase } from '../aplicacao/casos-de-uso/emitir-ccmei.usecase';
 
 @Controller('empresas/:empresaId/serpro')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -36,6 +38,7 @@ export class SerproController {
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     private readonly consultarCcmei: ConsultarCcmeiUseCase,
     private readonly obterUrlCcmei: ObterUrlCcmeiUseCase,
+    private readonly emitirCcmei: EmitirCcmeiUseCase,
   ) {}
 
   @Get('ccmei')
@@ -69,6 +72,21 @@ export class SerproController {
     this.exigirPosse(usuarioAtual, empresa);
 
     return this.obterUrlCcmei.executar(empresaId, atualizar === 'true');
+  }
+
+  /** EMITIRCCMEI121 -- emissão formal (diferente de DADOSCCMEI122/`ccmei`), sempre chama o SERPRO de novo. */
+  @Post('ccmei/emitir')
+  async emitirCcmeiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ url: string; expiraEmSegundos: number }> {
+    const empresa = await this.empresasRepositorio.buscarPorId(empresaId);
+    if (!empresa) {
+      throw new NotFoundException('Empresa não encontrada');
+    }
+    this.exigirPosse(usuarioAtual, empresa);
+
+    return this.emitirCcmei.executar(empresaId);
   }
 
   /** Mesmo padrão de posse de EmpresasController -- contador dono ou usuário da própria empresa. */
