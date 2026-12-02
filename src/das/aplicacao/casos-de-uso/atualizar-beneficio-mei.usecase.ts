@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { HISTORICO_CONSULTAS_SERVICO, HistoricoConsultasServicoPort, RegistroHistoricoConsulta } from '../../../serpro/aplicacao/portas/historico-consultas-servico.port';
 import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
 import { ChamarServicoSerproComCreditoService } from './chamar-servico-serpro-com-credito.service';
 
@@ -30,11 +31,12 @@ export class AtualizarBeneficioMeiUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
+    @Inject(HISTORICO_CONSULTAS_SERVICO) private readonly historico: HistoricoConsultasServicoPort,
     private readonly exigirAssinaturaAtiva: ExigirAssinaturaAtivaUseCase,
     private readonly chamarServico: ChamarServicoSerproComCreditoService,
   ) {}
 
-  async executar(empresaId: string, anoCalendario: string, infoBeneficio: InfoBeneficioMei[]): Promise<ResultadoAtualizacaoBeneficio[]> {
+  async executar(empresaId: string, anoCalendario: string, infoBeneficio: InfoBeneficioMei[]): Promise<RegistroHistoricoConsulta> {
     if (!/^\d{4}$/.test(anoCalendario)) {
       throw new BadRequestException('anoCalendario deve estar no formato AAAA');
     }
@@ -71,7 +73,8 @@ export class AtualizarBeneficioMeiUseCase {
       throw new InternalServerErrorException('Não foi possível atualizar o benefício no momento');
     }
 
-    return this.extrair(resposta.corpo);
+    const resultados = this.extrair(resposta.corpo);
+    return this.historico.salvar(empresaId, ID_SERVICO_ATUALIZAR_BENEFICIO, { anoCalendario, resultados });
   }
 
   private extrair(corpo: unknown): ResultadoAtualizacaoBeneficio[] {

@@ -31,6 +31,7 @@ import { AtualizarBeneficioMeiUseCase } from './aplicacao/casos-de-uso/atualizar
 import { ConsultarDividaAtivaMeiUseCase } from './aplicacao/casos-de-uso/consultar-divida-ativa-mei.usecase';
 import { EmitirComprovanteArrecadacaoUseCase } from './aplicacao/casos-de-uso/emitir-comprovante-arrecadacao.usecase';
 import { ContarDocumentosArrecadacaoUseCase } from './aplicacao/casos-de-uso/contar-documentos-arrecadacao.usecase';
+import { ListarHistoricoConsultasUseCase } from './aplicacao/casos-de-uso/listar-historico-consultas.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -84,6 +85,7 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     ConsultarDividaAtivaMeiUseCase,
     EmitirComprovanteArrecadacaoUseCase,
     ContarDocumentosArrecadacaoUseCase,
+    ListarHistoricoConsultasUseCase,
     DasSincronizacaoCron,
   ],
 })

@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { HISTORICO_CONSULTAS_SERVICO, HistoricoConsultasServicoPort, RegistroHistoricoConsulta } from '../../../serpro/aplicacao/portas/historico-consultas-servico.port';
 import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
 import { ChamarServicoSerproComCreditoService } from './chamar-servico-serpro-com-credito.service';
 
@@ -8,7 +9,7 @@ const ID_SISTEMA_PGMEI = 'PGMEI';
 const ID_SERVICO_DAS_COD_BARRAS = 'GERARDASCODBARRA22';
 const CUSTO_MEI = 'DAS';
 
-export interface DasCodigoBarrasMei {
+interface DasCodigoBarrasMei {
   periodoApuracao: string | null;
   numeroDocumento: string | null;
   dataVencimento: string | null;
@@ -28,11 +29,12 @@ export class GerarDasCodigoBarrasMeiUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
+    @Inject(HISTORICO_CONSULTAS_SERVICO) private readonly historico: HistoricoConsultasServicoPort,
     private readonly exigirAssinaturaAtiva: ExigirAssinaturaAtivaUseCase,
     private readonly chamarServico: ChamarServicoSerproComCreditoService,
   ) {}
 
-  async executar(empresaId: string, periodoApuracao: string, dataConsolidacaoIso?: string): Promise<DasCodigoBarrasMei> {
+  async executar(empresaId: string, periodoApuracao: string, dataConsolidacaoIso?: string): Promise<RegistroHistoricoConsulta> {
     if (!/^\d{6}$/.test(periodoApuracao)) {
       throw new BadRequestException('periodoApuracao deve estar no formato AAAAMM');
     }
@@ -68,7 +70,7 @@ export class GerarDasCodigoBarrasMeiUseCase {
     if (!extraido) {
       throw new InternalServerErrorException('SERPRO não devolveu os dados do DAS nesta tentativa');
     }
-    return extraido;
+    return this.historico.salvar(empresaId, ID_SERVICO_DAS_COD_BARRAS, { ...extraido });
   }
 
   private extrair(corpo: unknown): DasCodigoBarrasMei | null {

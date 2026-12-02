@@ -1,6 +1,7 @@
 import { ForbiddenException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { HISTORICO_CONSULTAS_SERVICO, HistoricoConsultasServicoPort, RegistroHistoricoConsulta } from '../../../serpro/aplicacao/portas/historico-consultas-servico.port';
 import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
 import { ChamarServicoSerproComCreditoService } from './chamar-servico-serpro-com-credito.service';
 
@@ -30,11 +31,12 @@ export class ContarDocumentosArrecadacaoUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
+    @Inject(HISTORICO_CONSULTAS_SERVICO) private readonly historico: HistoricoConsultasServicoPort,
     private readonly exigirAssinaturaAtiva: ExigirAssinaturaAtivaUseCase,
     private readonly chamarServico: ChamarServicoSerproComCreditoService,
   ) {}
 
-  async executar(empresaId: string, filtro: FiltroDocumentosArrecadacao): Promise<unknown> {
+  async executar(empresaId: string, filtro: FiltroDocumentosArrecadacao): Promise<RegistroHistoricoConsulta> {
     const empresa = await this.empresasRepositorio.buscarPorId(empresaId);
     if (!empresa) throw new ForbiddenException('Empresa não encontrada');
 
@@ -62,7 +64,8 @@ export class ContarDocumentosArrecadacaoUseCase {
       throw new InternalServerErrorException('Não foi possível contar os documentos no momento');
     }
 
-    return this.extrair(resposta.corpo);
+    const quantidade = this.extrair(resposta.corpo);
+    return this.historico.salvar(empresaId, ID_SERVICO_CONTAR_DOCUMENTOS, { dataInicio: filtro.dataInicio ?? null, dataFim: filtro.dataFim ?? null, quantidade });
   }
 
   private extrair(corpo: unknown): unknown {

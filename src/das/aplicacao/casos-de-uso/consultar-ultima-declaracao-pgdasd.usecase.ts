@@ -1,19 +1,22 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { HISTORICO_CONSULTAS_SERVICO, HistoricoConsultasServicoPort, RegistroHistoricoConsulta } from '../../../serpro/aplicacao/portas/historico-consultas-servico.port';
 import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
+import { StorageHistoricoConsultasService } from '../../../serpro/infraestrutura/storage-historico-consultas.service';
 import { ChamarServicoSerproComCreditoService } from './chamar-servico-serpro-com-credito.service';
 
 const ID_SISTEMA_PGDASD = 'PGDASD';
 const ID_SERVICO_ULTIMA_DECLARACAO = 'CONSULTIMADECREC14';
 const CUSTO_SIMPLES_NACIONAL = 'PGDAS';
 
-export interface UltimaDeclaracaoPgdasd {
+interface DadosExtraidosUltimaDeclaracao {
   numeroDeclaracao: string | null;
   reciboPdfBase64: string | null;
   declaracaoPdfBase64: string | null;
-  /** Multa por Atraso na Entrega da Declaração (MAED) -- presente só se a declaração original foi entregue fora do prazo. */
-  maed: { notificacaoPdfBase64: string | null; darfPdfBase64: string | null } | null;
+  temMaed: boolean;
+  maedNotificacaoPdfBase64: string | null;
+  maedDarfPdfBase64: string | null;
 }
 
 /**
@@ -33,11 +36,13 @@ export class ConsultarUltimaDeclaracaoPgdasdUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
+    @Inject(HISTORICO_CONSULTAS_SERVICO) private readonly historico: HistoricoConsultasServicoPort,
+    private readonly storage: StorageHistoricoConsultasService,
     private readonly exigirAssinaturaAtiva: ExigirAssinaturaAtivaUseCase,
     private readonly chamarServico: ChamarServicoSerproComCreditoService,
   ) {}
 
-  async executar(empresaId: string, periodoApuracao: string): Promise<UltimaDeclaracaoPgdasd> {
+  async executar(empresaId: string, periodoApuracao: string): Promise<RegistroHistoricoConsulta> {
     if (!/^\d{6}$/.test(periodoApuracao)) {
       throw new BadRequestException('periodoApuracao deve estar no formato AAAAMM');
     }
@@ -65,13 +70,30 @@ export class ConsultarUltimaDeclaracaoPgdasdUseCase {
       throw new InternalServerErrorException('Não foi possível consultar a última declaração no momento');
     }
 
-    return this.extrair(resposta.corpo);
+    const extraido = this.extrair(resposta.corpo);
+
+    const resultado: Record<string, unknown> = { numeroDeclaracao: extraido.numeroDeclaracao, periodoApuracao, temMaed: extraido.temMaed };
+    if (extraido.reciboPdfBase64) resultado.reciboRef = await this.storage.armazenar(empresaId, ID_SERVICO_ULTIMA_DECLARACAO, extraido.reciboPdfBase64);
+    if (extraido.declaracaoPdfBase64) resultado.declaracaoRef = await this.storage.armazenar(empresaId, ID_SERVICO_ULTIMA_DECLARACAO, extraido.declaracaoPdfBase64);
+    if (extraido.maedNotificacaoPdfBase64) resultado.maedNotificacaoRef = await this.storage.armazenar(empresaId, ID_SERVICO_ULTIMA_DECLARACAO, extraido.maedNotificacaoPdfBase64);
+    if (extraido.maedDarfPdfBase64) resultado.maedDarfRef = await this.storage.armazenar(empresaId, ID_SERVICO_ULTIMA_DECLARACAO, extraido.maedDarfPdfBase64);
+
+    const registro = await this.historico.salvar(empresaId, ID_SERVICO_ULTIMA_DECLARACAO, resultado);
+    return { ...registro, resultado: await this.storage.resolverRefs(registro.resultado) };
   }
 
-  private extrair(corpo: unknown): UltimaDeclaracaoPgdasd {
+  private extrair(corpo: unknown): DadosExtraidosUltimaDeclaracao {
+    const vazio: DadosExtraidosUltimaDeclaracao = {
+      numeroDeclaracao: null,
+      reciboPdfBase64: null,
+      declaracaoPdfBase64: null,
+      temMaed: false,
+      maedNotificacaoPdfBase64: null,
+      maedDarfPdfBase64: null,
+    };
     try {
       const corpoObj = corpo as { dados?: string };
-      if (!corpoObj?.dados) return { numeroDeclaracao: null, reciboPdfBase64: null, declaracaoPdfBase64: null, maed: null };
+      if (!corpoObj?.dados) return vazio;
       const parsed = JSON.parse(corpoObj.dados) as {
         numeroDeclaracao?: string;
         recibo?: { pdf?: string };
@@ -82,10 +104,12 @@ export class ConsultarUltimaDeclaracaoPgdasdUseCase {
         numeroDeclaracao: parsed.numeroDeclaracao ?? null,
         reciboPdfBase64: parsed.recibo?.pdf ?? null,
         declaracaoPdfBase64: parsed.declaracao?.pdf ?? null,
-        maed: parsed.maed ? { notificacaoPdfBase64: parsed.maed.pdfNotificacao ?? null, darfPdfBase64: parsed.maed.pdfDarf ?? null } : null,
+        temMaed: !!parsed.maed,
+        maedNotificacaoPdfBase64: parsed.maed?.pdfNotificacao ?? null,
+        maedDarfPdfBase64: parsed.maed?.pdfDarf ?? null,
       };
     } catch {
-      return { numeroDeclaracao: null, reciboPdfBase64: null, declaracaoPdfBase64: null, maed: null };
+      return vazio;
     }
   }
 }
