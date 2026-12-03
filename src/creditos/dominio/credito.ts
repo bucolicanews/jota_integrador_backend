@@ -24,6 +24,11 @@ export const CUSTO_POR_OPERACAO: Record<string, number> = {
   // DASNSIMEI (declaração anual do MEI) -- mesmo preço pra Declarar/Consultar/Emitir
   // excesso, mesma lógica de PGDAS cobrir TRANSDECLARACAO11/CONSULTIMADECREC14.
   DASN_SIMEI: 3,
+  // Parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI) -- 1 preço de consulta
+  // (listar pedidos/parcelas, obter parcelamento, detalhe de pagamento) e 1 de emissão
+  // de DAS, compartilhados pelos 4 programas (mesma ação, só muda o idSistema).
+  PARCELAMENTO_MEI_CONSULTA: 1,
+  PARCELAMENTO_MEI_EMITIR: 2,
 };
 
 export function custoDaOperacao(tipoOperacao: string): number {

@@ -35,6 +35,11 @@ import { ListarHistoricoConsultasUseCase } from './aplicacao/casos-de-uso/listar
 import { TransmitirDeclaracaoDasnSimeiUseCase } from './aplicacao/casos-de-uso/transmitir-declaracao-dasnsimei.usecase';
 import { ConsultarUltimaDeclaracaoDasnSimeiUseCase } from './aplicacao/casos-de-uso/consultar-ultima-declaracao-dasnsimei.usecase';
 import { EmitirDasExcessoDasnSimeiUseCase } from './aplicacao/casos-de-uso/emitir-das-excesso-dasnsimei.usecase';
+import { ListarPedidosParcelamentoMeiUseCase } from './aplicacao/casos-de-uso/listar-pedidos-parcelamento-mei.usecase';
+import { ListarParcelasParaGerarMeiUseCase } from './aplicacao/casos-de-uso/listar-parcelas-para-gerar-mei.usecase';
+import { ConsultarParcelamentoMeiUseCase } from './aplicacao/casos-de-uso/consultar-parcelamento-mei.usecase';
+import { ConsultarDetalhePagamentoParcelaMeiUseCase } from './aplicacao/casos-de-uso/consultar-detalhe-pagamento-parcela-mei.usecase';
+import { GerarDasParcelamentoMeiUseCase } from './aplicacao/casos-de-uso/gerar-das-parcelamento-mei.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -92,6 +97,11 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     TransmitirDeclaracaoDasnSimeiUseCase,
     ConsultarUltimaDeclaracaoDasnSimeiUseCase,
     EmitirDasExcessoDasnSimeiUseCase,
+    ListarPedidosParcelamentoMeiUseCase,
+    ListarParcelasParaGerarMeiUseCase,
+    ConsultarParcelamentoMeiUseCase,
+    ConsultarDetalhePagamentoParcelaMeiUseCase,
+    GerarDasParcelamentoMeiUseCase,
     DasSincronizacaoCron,
   ],
 })

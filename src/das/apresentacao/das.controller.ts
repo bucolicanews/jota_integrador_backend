@@ -41,6 +41,13 @@ import { TransmitirDeclaracaoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/
 import { ConsultarUltimaDeclaracaoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/consultar-ultima-declaracao-dasnsimei.usecase';
 import { EmitirDasExcessoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/emitir-das-excesso-dasnsimei.usecase';
 import { TransmitirDeclaracaoDasnSimeiDto } from './dto/transmitir-declaracao-dasnsimei.dto';
+import { ListarPedidosParcelamentoMeiUseCase } from '../aplicacao/casos-de-uso/listar-pedidos-parcelamento-mei.usecase';
+import { ListarParcelasParaGerarMeiUseCase } from '../aplicacao/casos-de-uso/listar-parcelas-para-gerar-mei.usecase';
+import { ConsultarParcelamentoMeiUseCase } from '../aplicacao/casos-de-uso/consultar-parcelamento-mei.usecase';
+import { ConsultarDetalhePagamentoParcelaMeiUseCase } from '../aplicacao/casos-de-uso/consultar-detalhe-pagamento-parcela-mei.usecase';
+import { GerarDasParcelamentoMeiUseCase } from '../aplicacao/casos-de-uso/gerar-das-parcelamento-mei.usecase';
+import { GerarDasParcelamentoMeiDto } from './dto/gerar-das-parcelamento-mei.dto';
+import { ProgramaParcelamentoMei, validarProgramaParcelamentoMei } from '../dominio/parcelamento-mei';
 
 @Controller('empresas/:empresaId/das')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -71,6 +78,11 @@ export class DasController {
     private readonly transmitirDeclaracaoDasnSimei: TransmitirDeclaracaoDasnSimeiUseCase,
     private readonly consultarUltimaDeclaracaoDasnSimei: ConsultarUltimaDeclaracaoDasnSimeiUseCase,
     private readonly emitirDasExcessoDasnSimei: EmitirDasExcessoDasnSimeiUseCase,
+    private readonly listarPedidosParcelamentoMei: ListarPedidosParcelamentoMeiUseCase,
+    private readonly listarParcelasParaGerarMei: ListarParcelasParaGerarMeiUseCase,
+    private readonly consultarParcelamentoMei: ConsultarParcelamentoMeiUseCase,
+    private readonly consultarDetalhePagamentoParcelaMei: ConsultarDetalhePagamentoParcelaMeiUseCase,
+    private readonly gerarDasParcelamentoMei: GerarDasParcelamentoMeiUseCase,
   ) {}
 
   @Get()
@@ -282,6 +294,67 @@ export class DasController {
     return this.emitirDasExcessoDasnSimei.executar(empresaId, anoCalendario);
   }
 
+  /** PEDIDOSPARC2x3 -- lista pedidos de parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI, query "programa"). */
+  @Get('parcelamento-mei/pedidos')
+  async pedidosParcelamentoMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('programa') programa: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.listarPedidosParcelamentoMei.executar(empresaId, this.validarPrograma(programa));
+  }
+
+  /** PARCELASPARAGERAR2x2 -- lista parcelas disponíveis pra gerar DAS. */
+  @Get('parcelamento-mei/parcelas-para-gerar')
+  async parcelasParaGerarParcelamentoMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('programa') programa: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.listarParcelasParaGerarMei.executar(empresaId, this.validarPrograma(programa));
+  }
+
+  /** OBTERPARC2x4 -- detalhes completos de um parcelamento (consolidação, alterações de dívida, pagamentos). */
+  @Get('parcelamento-mei/consultar')
+  async consultarParcelamentoMeiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('programa') programa: string,
+    @Query('numeroParcelamento') numeroParcelamento: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!numeroParcelamento) throw new BadRequestException('numeroParcelamento é obrigatório');
+    return this.consultarParcelamentoMei.executar(empresaId, this.validarPrograma(programa), Number(numeroParcelamento));
+  }
+
+  /** DETPAGTOPARC2x5 -- detalhe de pagamento de uma parcela específica. */
+  @Get('parcelamento-mei/detalhe-pagamento')
+  async detalhePagamentoParcelamentoMei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('programa') programa: string,
+    @Query('numeroParcelamento') numeroParcelamento: string,
+    @Query('anoMesParcela') anoMesParcela: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!numeroParcelamento) throw new BadRequestException('numeroParcelamento é obrigatório');
+    if (!anoMesParcela) throw new BadRequestException('anoMesParcela é obrigatório (AAAAMM)');
+    return this.consultarDetalhePagamentoParcelaMei.executar(empresaId, this.validarPrograma(programa), Number(numeroParcelamento), anoMesParcela);
+  }
+
+  /** GERARDAS2x1 (funcionalidade Emitir) -- DAS de uma parcela do parcelamento MEI. */
+  @Post('parcelamento-mei/gerar-das')
+  async gerarDasParcelamentoMeiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: GerarDasParcelamentoMeiDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.gerarDasParcelamentoMei.executar(empresaId, dto.programa, dto.parcelaParaEmitir);
+  }
+
   /** GERARDASCODBARRA22 (PGMEI) -- DAS só com código de barras, sem PDF. */
   @Post('mei/codigo-barras')
   async codigoBarrasMei(
@@ -349,6 +422,15 @@ export class DasController {
   ): Promise<RegistroHistoricoConsulta[]> {
     await this.exigirPosse(empresaId, usuarioAtual);
     return this.listarHistoricoConsultas.executar(empresaId, idServico);
+  }
+
+  /** `validarProgramaParcelamentoMei` lança Error puro (camada de domínio) -- converte pra 400 aqui na apresentação. */
+  private validarPrograma(programa: string): ProgramaParcelamentoMei {
+    try {
+      return validarProgramaParcelamentoMei(programa);
+    } catch (erro) {
+      throw new BadRequestException((erro as Error).message);
+    }
   }
 
   private async exigirPosse(empresaId: string, usuarioAtual: UsuarioAutenticado): Promise<void> {
