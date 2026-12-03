@@ -21,6 +21,9 @@ export const CUSTO_POR_OPERACAO: Record<string, number> = {
   ATUALIZAR_BENEFICIO_MEI: 2,
   CONSULTA_DIVIDA_ATIVA: 1,
   COMPROVANTE_ARRECADACAO: 1,
+  // DASNSIMEI (declaração anual do MEI) -- mesmo preço pra Declarar/Consultar/Emitir
+  // excesso, mesma lógica de PGDAS cobrir TRANSDECLARACAO11/CONSULTIMADECREC14.
+  DASN_SIMEI: 3,
 };
 
 export function custoDaOperacao(tipoOperacao: string): number {

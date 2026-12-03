@@ -32,6 +32,9 @@ import { ConsultarDividaAtivaMeiUseCase } from './aplicacao/casos-de-uso/consult
 import { EmitirComprovanteArrecadacaoUseCase } from './aplicacao/casos-de-uso/emitir-comprovante-arrecadacao.usecase';
 import { ContarDocumentosArrecadacaoUseCase } from './aplicacao/casos-de-uso/contar-documentos-arrecadacao.usecase';
 import { ListarHistoricoConsultasUseCase } from './aplicacao/casos-de-uso/listar-historico-consultas.usecase';
+import { TransmitirDeclaracaoDasnSimeiUseCase } from './aplicacao/casos-de-uso/transmitir-declaracao-dasnsimei.usecase';
+import { ConsultarUltimaDeclaracaoDasnSimeiUseCase } from './aplicacao/casos-de-uso/consultar-ultima-declaracao-dasnsimei.usecase';
+import { EmitirDasExcessoDasnSimeiUseCase } from './aplicacao/casos-de-uso/emitir-das-excesso-dasnsimei.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -86,6 +89,9 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     EmitirComprovanteArrecadacaoUseCase,
     ContarDocumentosArrecadacaoUseCase,
     ListarHistoricoConsultasUseCase,
+    TransmitirDeclaracaoDasnSimeiUseCase,
+    ConsultarUltimaDeclaracaoDasnSimeiUseCase,
+    EmitirDasExcessoDasnSimeiUseCase,
     DasSincronizacaoCron,
   ],
 })

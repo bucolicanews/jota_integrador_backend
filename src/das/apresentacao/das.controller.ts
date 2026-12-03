@@ -37,6 +37,10 @@ import { EmitirComprovanteArrecadacaoUseCase } from '../aplicacao/casos-de-uso/e
 import { ContarDocumentosArrecadacaoUseCase } from '../aplicacao/casos-de-uso/contar-documentos-arrecadacao.usecase';
 import { ListarHistoricoConsultasUseCase } from '../aplicacao/casos-de-uso/listar-historico-consultas.usecase';
 import { RegistroHistoricoConsulta } from '../../serpro/aplicacao/portas/historico-consultas-servico.port';
+import { TransmitirDeclaracaoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/transmitir-declaracao-dasnsimei.usecase';
+import { ConsultarUltimaDeclaracaoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/consultar-ultima-declaracao-dasnsimei.usecase';
+import { EmitirDasExcessoDasnSimeiUseCase } from '../aplicacao/casos-de-uso/emitir-das-excesso-dasnsimei.usecase';
+import { TransmitirDeclaracaoDasnSimeiDto } from './dto/transmitir-declaracao-dasnsimei.dto';
 
 @Controller('empresas/:empresaId/das')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -64,6 +68,9 @@ export class DasController {
     private readonly emitirComprovanteArrecadacao: EmitirComprovanteArrecadacaoUseCase,
     private readonly contarDocumentosArrecadacao: ContarDocumentosArrecadacaoUseCase,
     private readonly listarHistoricoConsultas: ListarHistoricoConsultasUseCase,
+    private readonly transmitirDeclaracaoDasnSimei: TransmitirDeclaracaoDasnSimeiUseCase,
+    private readonly consultarUltimaDeclaracaoDasnSimei: ConsultarUltimaDeclaracaoDasnSimeiUseCase,
+    private readonly emitirDasExcessoDasnSimei: EmitirDasExcessoDasnSimeiUseCase,
   ) {}
 
   @Get()
@@ -234,6 +241,45 @@ export class DasController {
     await this.exigirPosse(empresaId, usuarioAtual);
     if (!periodoApuracao) throw new BadRequestException('periodoApuracao é obrigatório (AAAAMM)');
     return this.consultarUltimaDeclaracao.executar(empresaId, periodoApuracao);
+  }
+
+  /** TRANSDECLARACAO151 (DASNSIMEI) -- declaração anual do MEI, AÇÃO IRREVERSÍVEL (declaração fiscal real). */
+  @Post('dasnsimei/transmitir-declaracao')
+  async transmitirDeclaracaoDasnSimeiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: TransmitirDeclaracaoDasnSimeiDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.transmitirDeclaracaoDasnSimei.executar(empresaId, dto.anoCalendario, {
+      valorReceitaComercio: dto.valorReceitaComercio,
+      valorReceitaServico: dto.valorReceitaServico,
+      indicadorEmpregado: dto.indicadorEmpregado,
+    });
+  }
+
+  /** CONSULTIMADECREC152 (DASNSIMEI) -- consulta a(s) declaração(ões) anual(is) do MEI já transmitida(s) num ano. */
+  @Get('dasnsimei/ultima-declaracao')
+  async ultimaDeclaracaoDasnSimei(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('anoCalendario') anoCalendario: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!anoCalendario) throw new BadRequestException('anoCalendario é obrigatório (AAAA)');
+    return this.consultarUltimaDeclaracaoDasnSimei.executar(empresaId, anoCalendario);
+  }
+
+  /** GERARDASEXCESSO153 (DASNSIMEI) -- DAS de excesso de receita bruta do MEI. */
+  @Post('dasnsimei/das-excesso')
+  async emitirDasExcessoDasnSimeiRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body('anoCalendario') anoCalendario: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!anoCalendario) throw new BadRequestException('anoCalendario é obrigatório (AAAA)');
+    return this.emitirDasExcessoDasnSimei.executar(empresaId, anoCalendario);
   }
 
   /** GERARDASCODBARRA22 (PGMEI) -- DAS só com código de barras, sem PDF. */
