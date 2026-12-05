@@ -29,6 +29,9 @@ export const CUSTO_POR_OPERACAO: Record<string, number> = {
   // de DAS, compartilhados pelos 4 programas (mesma ação, só muda o idSistema).
   PARCELAMENTO_MEI_CONSULTA: 1,
   PARCELAMENTO_MEI_EMITIR: 2,
+  // DEFIS (declaração anual Simples Nacional ME/EPP) -- mesmo preço pra Transmitir/
+  // Consultar declarações/Consultar última/Consultar por id, igual padrão DASN_SIMEI.
+  DEFIS: 3,
 };
 
 export function custoDaOperacao(tipoOperacao: string): number {

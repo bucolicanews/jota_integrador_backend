@@ -40,6 +40,10 @@ import { ListarParcelasParaGerarMeiUseCase } from './aplicacao/casos-de-uso/list
 import { ConsultarParcelamentoMeiUseCase } from './aplicacao/casos-de-uso/consultar-parcelamento-mei.usecase';
 import { ConsultarDetalhePagamentoParcelaMeiUseCase } from './aplicacao/casos-de-uso/consultar-detalhe-pagamento-parcela-mei.usecase';
 import { GerarDasParcelamentoMeiUseCase } from './aplicacao/casos-de-uso/gerar-das-parcelamento-mei.usecase';
+import { TransmitirDeclaracaoDefisUseCase } from './aplicacao/casos-de-uso/transmitir-declaracao-defis.usecase';
+import { ConsultarDeclaracoesDefisUseCase } from './aplicacao/casos-de-uso/consultar-declaracoes-defis.usecase';
+import { ConsultarUltimaDeclaracaoReciboDefisUseCase } from './aplicacao/casos-de-uso/consultar-ultima-declaracao-recibo-defis.usecase';
+import { ConsultarDeclaracaoReciboDefisUseCase } from './aplicacao/casos-de-uso/consultar-declaracao-recibo-defis.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -102,6 +106,10 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     ConsultarParcelamentoMeiUseCase,
     ConsultarDetalhePagamentoParcelaMeiUseCase,
     GerarDasParcelamentoMeiUseCase,
+    TransmitirDeclaracaoDefisUseCase,
+    ConsultarDeclaracoesDefisUseCase,
+    ConsultarUltimaDeclaracaoReciboDefisUseCase,
+    ConsultarDeclaracaoReciboDefisUseCase,
     DasSincronizacaoCron,
   ],
 })

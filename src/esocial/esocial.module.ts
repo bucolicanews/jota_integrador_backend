@@ -33,5 +33,8 @@ import { EsocialRepositorioSupabase } from './infraestrutura/esocial.repositorio
     ExcluirImportacaoEsocialUseCase,
     ListarImportacoesEsocialUseCase,
   ],
+  // ESOCIAL_REPOSITORIO -- usado por CalcularFatorRUseCase (apuracao-simples) pra obter a
+  // folha de salários real importada (FS12/Fator R), em vez de só o saldo de conta flagada.
+  exports: [ESOCIAL_REPOSITORIO],
 })
 export class EsocialModule {}

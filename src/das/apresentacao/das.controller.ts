@@ -48,6 +48,11 @@ import { ConsultarDetalhePagamentoParcelaMeiUseCase } from '../aplicacao/casos-d
 import { GerarDasParcelamentoMeiUseCase } from '../aplicacao/casos-de-uso/gerar-das-parcelamento-mei.usecase';
 import { GerarDasParcelamentoMeiDto } from './dto/gerar-das-parcelamento-mei.dto';
 import { ProgramaParcelamentoMei, validarProgramaParcelamentoMei } from '../dominio/parcelamento-mei';
+import { TransmitirDeclaracaoDefisDto } from './dto/transmitir-declaracao-defis.dto';
+import { TransmitirDeclaracaoDefisUseCase } from '../aplicacao/casos-de-uso/transmitir-declaracao-defis.usecase';
+import { ConsultarDeclaracoesDefisUseCase } from '../aplicacao/casos-de-uso/consultar-declaracoes-defis.usecase';
+import { ConsultarUltimaDeclaracaoReciboDefisUseCase } from '../aplicacao/casos-de-uso/consultar-ultima-declaracao-recibo-defis.usecase';
+import { ConsultarDeclaracaoReciboDefisUseCase } from '../aplicacao/casos-de-uso/consultar-declaracao-recibo-defis.usecase';
 
 @Controller('empresas/:empresaId/das')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -83,6 +88,10 @@ export class DasController {
     private readonly consultarParcelamentoMei: ConsultarParcelamentoMeiUseCase,
     private readonly consultarDetalhePagamentoParcelaMei: ConsultarDetalhePagamentoParcelaMeiUseCase,
     private readonly gerarDasParcelamentoMei: GerarDasParcelamentoMeiUseCase,
+    private readonly transmitirDeclaracaoDefis: TransmitirDeclaracaoDefisUseCase,
+    private readonly consultarDeclaracoesDefis: ConsultarDeclaracoesDefisUseCase,
+    private readonly consultarUltimaDeclaracaoReciboDefis: ConsultarUltimaDeclaracaoReciboDefisUseCase,
+    private readonly consultarDeclaracaoReciboDefis: ConsultarDeclaracaoReciboDefisUseCase,
   ) {}
 
   @Get()
@@ -292,6 +301,56 @@ export class DasController {
     await this.exigirPosse(empresaId, usuarioAtual);
     if (!anoCalendario) throw new BadRequestException('anoCalendario é obrigatório (AAAA)');
     return this.emitirDasExcessoDasnSimei.executar(empresaId, anoCalendario);
+  }
+
+  /** TRANSDECLARACAO141 (DEFIS) -- declaração anual Simples Nacional (ME/EPP), AÇÃO IRREVERSÍVEL (declaração fiscal real). */
+  @Post('defis/transmitir-declaracao')
+  async transmitirDeclaracaoDefisRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: TransmitirDeclaracaoDefisDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.transmitirDeclaracaoDefis.executar(empresaId, dto.anoCalendario, {
+      situacaoEspecial: dto.situacaoEspecial,
+      inatividade: dto.inatividade,
+      empresa: dto.empresa,
+      naoOptante: dto.naoOptante,
+    });
+  }
+
+  /** CONSDECLARACAO142 (DEFIS) -- lista todas as declarações já transmitidas pela empresa. */
+  @Get('defis/declaracoes')
+  async consultarDeclaracoesDefisRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.consultarDeclaracoesDefis.executar(empresaId);
+  }
+
+  /** CONSULTIMADECREC143 (DEFIS) -- última declaração transmitida num ano-calendário, com recibo+PDF. */
+  @Get('defis/ultima-declaracao')
+  async consultarUltimaDeclaracaoReciboDefisRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('anoCalendario') anoCalendario: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!anoCalendario) throw new BadRequestException('anoCalendario é obrigatório (AAAA)');
+    return this.consultarUltimaDeclaracaoReciboDefis.executar(empresaId, anoCalendario);
+  }
+
+  /** CONSDECREC144 (DEFIS) -- declaração específica por idDefis, com recibo+PDF. */
+  @Get('defis/declaracao')
+  async consultarDeclaracaoReciboDefisRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('idDefis') idDefis: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    if (!idDefis) throw new BadRequestException('idDefis é obrigatório');
+    return this.consultarDeclaracaoReciboDefis.executar(empresaId, idDefis);
   }
 
   /** PEDIDOSPARC2x3 -- lista pedidos de parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI, query "programa"). */
