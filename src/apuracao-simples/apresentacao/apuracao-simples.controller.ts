@@ -131,6 +131,7 @@ export class ApuracaoSimplesController {
       criadoPor: usuarioAtual.id,
       issRetidoNaFonte: dto.issRetidoNaFonte,
       issDevidoAOutroMunicipio: dto.issDevidoAOutroMunicipio,
+      codigoOutroMunicipio: dto.codigoOutroMunicipio ?? null,
     });
   }
 

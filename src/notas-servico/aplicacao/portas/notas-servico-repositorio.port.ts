@@ -21,6 +21,8 @@ export interface NotaServicoResumo {
   valorLiquido: number;
   valorIssqn: number;
   valorBaseCalculo: number;
+  tipoRetencaoIssqn: string | null;
+  codigoLocalPrestacao: string | null;
   status: StatusNotaServico;
   xmlStorageRef: string;
   motivoRejeicao: string | null;

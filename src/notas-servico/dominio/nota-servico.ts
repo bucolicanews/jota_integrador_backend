@@ -32,6 +32,10 @@ export interface NotaServicoExtraida {
   valorLiquido: number;
   valorIssqn: number;
   valorBaseCalculo: number;
+  /** DPS/infDPS/valores/trib/tribMun/tpRetISSQN (TSTipoRetISSQN) -- "1"=não retido, "2"=retido pelo tomador, "3"=retido pelo intermediário. Mesmo campo/valores de `DadosEmissaoDps.servico.tipoRetencaoIssqn` no lado de emissão (`emissao-nfse/dominio/dps.ts`). */
+  tipoRetencaoIssqn: string | null;
+  /** DPS/infDPS/serv/locPrest/cLocPrestacao -- código IBGE do município onde o ISS é devido, mesmo campo usado no lado de emissão (`montar-xml-dps.ts`). Comparar com `empresas.codigoMunicipio` pra saber se é "outro município". */
+  codigoLocalPrestacao: string | null;
   /** Parse completo do XML -- nunca perde dado não mapeado nos campos tipados acima, mesmo princípio de xmlBruto em nota-fiscal.ts. */
   xmlBruto: unknown;
 }

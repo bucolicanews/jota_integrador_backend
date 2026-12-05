@@ -13,6 +13,8 @@ export interface ReceitaMensal {
   issRetidoNaFonte: boolean;
   /** Só relevante quando issRetidoNaFonte=false -- ISS devido ao município do tomador em vez do estabelecimento. */
   issDevidoAOutroMunicipio: boolean;
+  /** Código IBGE (7 dígitos) do município onde o ISS é devido -- só preenchido quando issDevidoAOutroMunicipio=true. Lançamento manual (sem nota eletrônica pra derivar de cLocPrestacao). */
+  codigoOutroMunicipio: string | null;
 }
 
 /**

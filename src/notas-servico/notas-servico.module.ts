@@ -32,5 +32,8 @@ import { StorageNotasServicoService } from './infraestrutura/storage-notas-servi
     GeradorDanfseClient,
     GerarDanfsePdfUseCase,
   ],
+  // NOTAS_SERVICO_REPOSITORIO -- usado por CalcularApuracaoSimplesUseCase (src/apuracao-simples)
+  // pra ligar NFS-e como fonte automática de receita de serviço (Fase 2 do plano PGDAS-D, 2026-12-05).
+  exports: [NOTAS_SERVICO_REPOSITORIO],
 })
 export class NotasServicoModule {}

@@ -24,6 +24,8 @@ interface LinhaNotaServico {
   valor_liquido: number;
   valor_issqn: number;
   valor_base_calculo: number;
+  tipo_retencao_issqn: string | null;
+  codigo_local_prestacao: string | null;
   status: StatusNotaServico;
   xml_storage_ref: string;
   motivo_rejeicao: string | null;
@@ -33,7 +35,7 @@ interface LinhaNotaServico {
 }
 
 const COLUNAS =
-  'id, empresa_id, chave_acesso, situacao, numero_nfse, data_processamento, data_emissao_dps, direcao, emitente_cnpj, emitente_cpf, emitente_nome, tomador_cnpj, tomador_cpf, tomador_nome, descricao_servico, codigo_tributacao_nacional, valor_liquido, valor_issqn, valor_base_calculo, status, xml_storage_ref, motivo_rejeicao, aprovado_por, aprovado_em, criado_em';
+  'id, empresa_id, chave_acesso, situacao, numero_nfse, data_processamento, data_emissao_dps, direcao, emitente_cnpj, emitente_cpf, emitente_nome, tomador_cnpj, tomador_cpf, tomador_nome, descricao_servico, codigo_tributacao_nacional, valor_liquido, valor_issqn, valor_base_calculo, tipo_retencao_issqn, codigo_local_prestacao, status, xml_storage_ref, motivo_rejeicao, aprovado_por, aprovado_em, criado_em';
 
 @Injectable()
 export class NotasServicoRepositorioSupabase implements NotasServicoRepositorioPort {
@@ -60,6 +62,8 @@ export class NotasServicoRepositorioSupabase implements NotasServicoRepositorioP
       p_valor_liquido: extraida.valorLiquido,
       p_valor_issqn: extraida.valorIssqn,
       p_valor_base_calculo: extraida.valorBaseCalculo,
+      p_tipo_retencao_issqn: extraida.tipoRetencaoIssqn,
+      p_codigo_local_prestacao: extraida.codigoLocalPrestacao,
       p_xml_storage_ref: dados.xmlStorageRef,
       p_xml_bruto: extraida.xmlBruto,
     });
@@ -146,6 +150,8 @@ export class NotasServicoRepositorioSupabase implements NotasServicoRepositorioP
       valorLiquido: linha.valor_liquido,
       valorIssqn: linha.valor_issqn,
       valorBaseCalculo: linha.valor_base_calculo,
+      tipoRetencaoIssqn: linha.tipo_retencao_issqn,
+      codigoLocalPrestacao: linha.codigo_local_prestacao,
       status: linha.status,
       xmlStorageRef: linha.xml_storage_ref,
       motivoRejeicao: linha.motivo_rejeicao,

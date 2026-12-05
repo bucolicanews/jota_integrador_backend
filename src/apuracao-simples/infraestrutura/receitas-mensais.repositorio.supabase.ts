@@ -12,9 +12,10 @@ interface Linha {
   origem: OrigemReceitaMensal;
   iss_retido_na_fonte: boolean;
   iss_devido_a_outro_municipio: boolean;
+  codigo_outro_municipio: string | null;
 }
 
-const COLUNAS = 'id, empresa_id, competencia, tipo_atividade, valor, origem, iss_retido_na_fonte, iss_devido_a_outro_municipio';
+const COLUNAS = 'id, empresa_id, competencia, tipo_atividade, valor, origem, iss_retido_na_fonte, iss_devido_a_outro_municipio, codigo_outro_municipio';
 
 @Injectable()
 export class ReceitasMensaisRepositorioSupabase implements ReceitasMensaisRepositorioPort {
@@ -34,6 +35,7 @@ export class ReceitasMensaisRepositorioSupabase implements ReceitasMensaisReposi
     };
     if (dados.issRetidoNaFonte !== undefined) linha.iss_retido_na_fonte = dados.issRetidoNaFonte;
     if (dados.issDevidoAOutroMunicipio !== undefined) linha.iss_devido_a_outro_municipio = dados.issDevidoAOutroMunicipio;
+    if (dados.codigoOutroMunicipio !== undefined) linha.codigo_outro_municipio = dados.codigoOutroMunicipio;
 
     const { data, error } = await this.supabase.admin
       .from('receitas_mensais_historico')
@@ -65,6 +67,7 @@ export class ReceitasMensaisRepositorioSupabase implements ReceitasMensaisReposi
       origem: linha.origem,
       issRetidoNaFonte: linha.iss_retido_na_fonte,
       issDevidoAOutroMunicipio: linha.iss_devido_a_outro_municipio,
+      codigoOutroMunicipio: linha.codigo_outro_municipio,
     };
   }
 }

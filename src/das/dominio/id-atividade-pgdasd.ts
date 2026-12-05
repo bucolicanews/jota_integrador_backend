@@ -15,6 +15,14 @@ import { AnexoSimplesNacional, CATALOGO_ATIVIDADES_SERVICO, ChaveAtividadeServic
  *
  * REVISAR CONTRA A DOC OFICIAL (retentar a página acima) antes de confiar nisto pra uma
  * declaração real de cliente.
+ *
+ * Anexo V (2026-12-05, confirmado contra a doc oficial nova): NÃO existe código
+ * `idAtividade` separado pra Anexo V -- os códigos "sujeitos ao fator r" (10/11/12 por
+ * município/retenção, ou o genérico 29) servem pra III E V ao mesmo tempo; o SERPRO decide
+ * qual dos dois aplicar sozinho, a partir do fator "r" calculado no payload. Os códigos
+ * 25-28 da tabela oficial são "transporte coletivo municipal"/"contábeis fixo", sem
+ * relação com Anexo V -- o bloqueio antigo (`AnexoNaoSuportadoPgdasdError` pra anexo==='V')
+ * partia de premissa errada, removido.
  */
 
 /** Comércio/indústria (Anexo I/II) -- 1/2 comércio sem/com ICMS-ST-monofásico, 4/5 indústria sem/com. */
@@ -58,10 +66,10 @@ export function resolverIdAtividadeComercioIndustria(anexo: AnexoSimplesNacional
 }
 
 /**
- * Serviço -- Anexo V bloqueado de propósito (códigos 25-28 nunca confirmados, ver
- * comentário do arquivo). `construcao_obras` usa a tabela própria de construção civil
- * mesmo caindo em Anexo IV, porque LC 116/2003 7.02/7.05 tem código PGDAS-D distinto do
- * genérico Anexo IV.
+ * Serviço -- `construcao_obras` usa a tabela própria de construção civil mesmo caindo em
+ * Anexo IV, porque LC 116/2003 7.02/7.05 tem código PGDAS-D distinto do genérico Anexo IV.
+ * Anexo V cai no mesmo grupo de código que Anexo III sujeito a Fator R (10-12) -- ver
+ * comentário do arquivo, não tem código próprio.
  */
 export function resolverIdAtividadeServico(
   anexo: AnexoSimplesNacional,
@@ -69,17 +77,12 @@ export function resolverIdAtividadeServico(
   issRetidoNaFonte: boolean,
   issDevidoAOutroMunicipio: boolean,
 ): number {
-  if (anexo === 'V') {
-    throw new AnexoNaoSuportadoPgdasdError(
-      'Anexo V ainda não suportado pela transmissão automática -- código idAtividade (25-28) nunca confirmado contra a doc oficial do SERPRO. Lance manualmente no Portal do Simples Nacional.',
-    );
-  }
-  if (anexo !== 'III' && anexo !== 'IV') {
+  if (anexo !== 'III' && anexo !== 'IV' && anexo !== 'V') {
     throw new AnexoNaoSuportadoPgdasdError(`Anexo ${anexo} não é válido pra receita de serviço`);
   }
 
   if (chaveAtividadeServico === 'construcao_obras') {
-    const grupo = anexo === 'III' ? ID_ATIVIDADE_CONSTRUCAO_III : ID_ATIVIDADE_CONSTRUCAO_IV;
+    const grupo = anexo === 'IV' ? ID_ATIVIDADE_CONSTRUCAO_IV : ID_ATIVIDADE_CONSTRUCAO_III;
     return escolherPorMunicipioRetencao(grupo, issRetidoNaFonte, issDevidoAOutroMunicipio);
   }
 
@@ -87,9 +90,10 @@ export function resolverIdAtividadeServico(
     return escolherPorMunicipioRetencao(ID_ATIVIDADE_IV, issRetidoNaFonte, issDevidoAOutroMunicipio);
   }
 
-  // Anexo III: distinguir "migrou pra III por Fator R" (sujeitoFatorR=true no catálogo)
-  // de "sempre III por lei, nunca depende de Fator R" (§5º-B, sujeitoFatorR=false) --
-  // são dois grupos de código diferentes na tabela oficial (10-12 vs 13-15).
+  // Anexo III ou V: distinguir "sujeito ao Fator R" (migrou pra III ou V dependendo do
+  // valor calculado -- sujeitoFatorR=true no catálogo, mesmo código 10-12 pros dois) de
+  // "sempre III por lei, nunca depende de Fator R" (§5º-B, sujeitoFatorR=false, códigos
+  // 13-15) -- são dois grupos de código diferentes na tabela oficial.
   const info = CATALOGO_ATIVIDADES_SERVICO[chaveAtividadeServico];
   const grupo = info.sujeitoFatorR ? ID_ATIVIDADE_III_FATOR_R : ID_ATIVIDADE_III_SEM_FATOR_R;
   return escolherPorMunicipioRetencao(grupo, issRetidoNaFonte, issDevidoAOutroMunicipio);

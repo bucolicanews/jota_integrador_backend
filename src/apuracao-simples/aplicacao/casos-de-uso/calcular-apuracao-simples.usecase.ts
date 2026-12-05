@@ -1,7 +1,19 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { NOTAS_FISCAIS_REPOSITORIO, NotasFiscaisRepositorioPort } from '../../../notas-fiscais/aplicacao/portas/notas-fiscais-repositorio.port';
-import { AnexoSimplesNacional, ChaveAtividadeServico, determinarAnexoComercioIndustria, determinarAnexoServico } from '../../dominio/catalogo-anexos-simples';
-import { CategoriaTributacaoItem, categorizarItem } from '../../dominio/categorizar-tributacao-item';
+import { NOTAS_SERVICO_REPOSITORIO, NotasServicoRepositorioPort } from '../../../notas-servico/aplicacao/portas/notas-servico-repositorio.port';
+import { ChaveAtividadeServico, determinarAnexoComercioIndustria, determinarAnexoServico } from '../../dominio/catalogo-anexos-simples';
+import {
+  CategoriaTributacaoItem,
+  categorizarItem,
+  chaveQualificacoes,
+  CODIGO_TRIBUTO_PGDASD,
+  ID_QUALIFICACAO_PGDASD,
+  QualificacaoTributariaItem,
+  qualificacoesDoItem,
+  situacaoIcms,
+} from '../../dominio/categorizar-tributacao-item';
+import { temDivergenciaCfopCst } from '../../dominio/classificar-cfop-saida';
 import { ultimoDiaDoMes } from '../../dominio/receita-mensal';
 import { calcularAliquotaEfetiva, ResultadoAliquotaEfetiva } from '../../dominio/tabelas-aliquotas-simples';
 import { obterPartilha, percentualIcmsOuIss, percentualPisCofins } from '../../dominio/tabelas-partilha-simples';
@@ -25,6 +37,14 @@ export interface SegregacaoApurada extends ResultadoAliquotaEfetiva {
   baldes: BaldeApurado[];
 }
 
+/** Um grupo de receita com a MESMA combinação de qualificações tributárias -- 1 grupo = 1 `receitasAtividade[]` no payload de transmissão (`TransmitirDeclaracaoPgdasdUseCase`). `qualificacoes: []` = grupo "normal", sem ST/monofásico. */
+export interface GrupoQualificacaoReceita {
+  valor: number;
+  qualificacoes: QualificacaoTributariaItem[];
+  /** Código IBGE do município onde o ISS é devido, quando diferente do estabelecimento (`TransmitirDeclaracaoPgdasdUseCase` manda em `receitasAtividade[].codigoOutroMunicipio`). Sempre null pra comércio/indústria. */
+  codigoOutroMunicipio: string | null;
+}
+
 export interface ResultadoApuracaoSimples {
   competencia: string;
   rbt12: ResultadoRbt12;
@@ -32,6 +52,11 @@ export interface ResultadoApuracaoSimples {
   comercioIndustria: SegregacaoApurada;
   servico: SegregacaoApurada | null;
   dasTotalCalculado: number;
+  /** Pra `TransmitirDeclaracaoPgdasdUseCase` montar `receitasAtividade[].qualificacoesTributarias` de verdade em vez de vazio -- ver Fase 1 do plano PGDAS-D. */
+  gruposQualificacaoComercioIndustria: GrupoQualificacaoReceita[];
+  gruposQualificacaoServico: GrupoQualificacaoReceita[];
+  /** Nº de itens de comércio/indústria onde o CFOP de saída discorda do CST/CSOSN sobre ICMS-ST -- alerta pro contador revisar antes de transmitir (Fase 1.2 do plano), nunca decide a classificação. */
+  itensComDivergenciaCfopCst: number;
 }
 
 type ReceitaPorCategoria = Record<CategoriaTributacaoItem, number>;
@@ -53,7 +78,9 @@ function receitaVazia(): ReceitaPorCategoria {
 export class CalcularApuracaoSimplesUseCase {
   constructor(
     @Inject(NOTAS_FISCAIS_REPOSITORIO) private readonly notasFiscaisRepositorio: NotasFiscaisRepositorioPort,
+    @Inject(NOTAS_SERVICO_REPOSITORIO) private readonly notasServicoRepositorio: NotasServicoRepositorioPort,
     @Inject(RECEITAS_MENSAIS_REPOSITORIO) private readonly receitasRepositorio: ReceitasMensaisRepositorioPort,
+    @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     private readonly calcularRbt12: CalcularRbt12UseCase,
     private readonly calcularFatorR: CalcularFatorRUseCase,
   ) {}
@@ -87,6 +114,9 @@ export class CalcularApuracaoSimplesUseCase {
       comercioIndustria,
       servico,
       dasTotalCalculado: comercioIndustria.dasDevido + (servico?.dasDevido ?? 0),
+      gruposQualificacaoComercioIndustria: receitaDoMes.gruposComercioIndustria,
+      gruposQualificacaoServico: receitaDoMes.gruposServico,
+      itensComDivergenciaCfopCst: receitaDoMes.itensComDivergenciaCfopCst,
     };
   }
 
@@ -124,35 +154,91 @@ export class CalcularApuracaoSimplesUseCase {
    * independentes. Comércio/indústria agora agrega por ITEM (não por nota inteira) pra
    * categorizar cada item por CST -- pequena divergência possível com o valor da nota
    * (frete/desconto no cabeçalho não entram no somatório de item), aceitável pro propósito
-   * de segregação. Serviço sempre vem manual (sem CST pra categorizar), fica 100% normal.
+   * de segregação. Serviço: nota eletrônica NFS-e (direcao=saida, status=aprovada) quando
+   * existir no mês -- mesmo princípio de comércio/indústria com NF-e -- senão cai no
+   * lançamento manual (receitas_mensais_historico), igual antes (2026-12-05, Fase 2).
    */
   private async obterReceitaSegregadaDoMes(
     empresaId: string,
     competencia: string,
-  ): Promise<{ comercioIndustria: ReceitaPorCategoria; servico: ReceitaPorCategoria }> {
+  ): Promise<{
+    comercioIndustria: ReceitaPorCategoria;
+    servico: ReceitaPorCategoria;
+    gruposComercioIndustria: GrupoQualificacaoReceita[];
+    gruposServico: GrupoQualificacaoReceita[];
+    itensComDivergenciaCfopCst: number;
+  }> {
     const fim = ultimoDiaDoMes(competencia);
-    const [notas, manuais] = await Promise.all([
+    const [notas, notasServico, manuais, empresa] = await Promise.all([
       this.notasFiscaisRepositorio.listarPorPeriodo(empresaId, competencia, fim),
+      this.notasServicoRepositorio.listarPorPeriodo(empresaId, competencia, fim),
       this.receitasRepositorio.listarPorPeriodo(empresaId, competencia, competencia),
+      this.empresasRepositorio.buscarPorId(empresaId),
     ]);
 
     const notasSaidaAprovadas = notas.filter((n) => n.direcao === 'saida' && n.status === 'aprovada');
     const comercioIndustria = receitaVazia();
+    const gruposPorChave = new Map<string, GrupoQualificacaoReceita>();
+    let itensComDivergenciaCfopCst = 0;
 
     if (notasSaidaAprovadas.length > 0) {
       const itens = await this.notasFiscaisRepositorio.listarItensPorNotas(notasSaidaAprovadas.map((n) => n.id));
       for (const item of itens) {
         const categoria = categorizarItem(item);
         comercioIndustria[categoria] += item.valorTotal;
+
+        const qualificacoes = qualificacoesDoItem(item);
+        const chave = chaveQualificacoes(qualificacoes);
+        const grupo = gruposPorChave.get(chave);
+        if (grupo) grupo.valor += item.valorTotal;
+        else gruposPorChave.set(chave, { valor: item.valorTotal, qualificacoes, codigoOutroMunicipio: null });
+
+        const icmsPorCst = situacaoIcms(item.cstCsosn, item.valorIcmsSt) !== null;
+        if (temDivergenciaCfopCst(item.cfop, icmsPorCst)) itensComDivergenciaCfopCst += 1;
       }
     } else {
       const manualComercio = manuais.find((r) => r.tipoAtividade === 'comercio_industria')?.valor ?? 0;
       comercioIndustria.normal = manualComercio;
+      if (manualComercio > 0) gruposPorChave.set('', { valor: manualComercio, qualificacoes: [], codigoOutroMunicipio: null });
     }
 
     const servico = receitaVazia();
-    servico.normal = manuais.find((r) => r.tipoAtividade === 'servico')?.valor ?? 0;
+    const notasServicoSaidaAprovadas = notasServico.filter((n) => n.direcao === 'saida' && n.status === 'aprovada');
+    const gruposServicoPorChave = new Map<string, GrupoQualificacaoReceita>();
 
-    return { comercioIndustria, servico };
+    if (notasServicoSaidaAprovadas.length > 0) {
+      for (const nota of notasServicoSaidaAprovadas) {
+        servico.normal += nota.valorBaseCalculo;
+
+        const issRetidoNaFonte = nota.tipoRetencaoIssqn === '2' || nota.tipoRetencaoIssqn === '3';
+        const codigoOutroMunicipio = nota.codigoLocalPrestacao && nota.codigoLocalPrestacao !== empresa?.codigoMunicipio ? nota.codigoLocalPrestacao : null;
+        const qualificacoes: QualificacaoTributariaItem[] = issRetidoNaFonte
+          ? [{ codigoTributo: CODIGO_TRIBUTO_PGDASD.ISS, id: ID_QUALIFICACAO_PGDASD.RETENCAO_ISS }]
+          : [];
+        const chave = `${chaveQualificacoes(qualificacoes)}|${codigoOutroMunicipio ?? ''}`;
+        const grupo = gruposServicoPorChave.get(chave);
+        if (grupo) grupo.valor += nota.valorBaseCalculo;
+        else gruposServicoPorChave.set(chave, { valor: nota.valorBaseCalculo, qualificacoes, codigoOutroMunicipio });
+      }
+    } else {
+      const receitaServico = manuais.find((r) => r.tipoAtividade === 'servico');
+      const valorManual = receitaServico?.valor ?? 0;
+      servico.normal = valorManual;
+      if (valorManual > 0) {
+        const qualificacoes: QualificacaoTributariaItem[] = receitaServico?.issRetidoNaFonte
+          ? [{ codigoTributo: CODIGO_TRIBUTO_PGDASD.ISS, id: ID_QUALIFICACAO_PGDASD.RETENCAO_ISS }]
+          : [];
+        const codigoOutroMunicipio = receitaServico?.issDevidoAOutroMunicipio ? receitaServico.codigoOutroMunicipio ?? null : null;
+        gruposServicoPorChave.set('manual', { valor: valorManual, qualificacoes, codigoOutroMunicipio });
+      }
+    }
+
+    return {
+      comercioIndustria,
+      servico,
+      gruposComercioIndustria: [...gruposPorChave.values()],
+      gruposServico: [...gruposServicoPorChave.values()],
+      itensComDivergenciaCfopCst,
+    };
   }
 }

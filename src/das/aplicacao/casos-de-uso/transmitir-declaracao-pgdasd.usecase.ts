@@ -1,7 +1,8 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
-import { CalcularApuracaoSimplesUseCase, ResultadoApuracaoSimples, SegregacaoApurada } from '../../../apuracao-simples/aplicacao/casos-de-uso/calcular-apuracao-simples.usecase';
-import { RECEITAS_MENSAIS_REPOSITORIO, ReceitasMensaisRepositorioPort } from '../../../apuracao-simples/aplicacao/portas/receitas-mensais-repositorio.port';
-import { ChaveAtividadeServico } from '../../../apuracao-simples/dominio/catalogo-anexos-simples';
+import { CalcularApuracaoSimplesUseCase, GrupoQualificacaoReceita, ResultadoApuracaoSimples } from '../../../apuracao-simples/aplicacao/casos-de-uso/calcular-apuracao-simples.usecase';
+import { CalcularFatorRUseCase } from '../../../apuracao-simples/aplicacao/casos-de-uso/calcular-fator-r.usecase';
+import { CATALOGO_ATIVIDADES_SERVICO, ChaveAtividadeServico, AnexoSimplesNacional } from '../../../apuracao-simples/dominio/catalogo-anexos-simples';
+import { CODIGO_TRIBUTO_PGDASD } from '../../../apuracao-simples/dominio/categorizar-tributacao-item';
 import { EMPRESAS_REPOSITORIO, Empresa, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
@@ -29,28 +30,35 @@ export interface ResultadoTransmissaoPgdasd {
 /**
  * TRANSDECLARACAO11 (PGDASD, funcionalidade `Declarar`) -- NUNCA testado contra o SERPRO
  * até a escrita deste usecase (2026-11-14). Payload reconstruído via fragmentos indexados
- * da doc oficial (página `dados_de_dominio` retornando HTTP 500 real no momento da
- * pesquisa, ver `src/das/dominio/id-atividade-pgdasd.ts`) -- toda chamada real PRECISA
- * passar primeiro pelo ambiente trial (CNPJ `00000000000000`) antes de confiar nisto
- * contra uma empresa de cliente de verdade. Mesma disciplina já aplicada em
- * `GERARDAS12`/`GERARDASPDF21` (doc oficial errou campo/formato nos dois -- esperado
- * que erre aqui também).
+ * da doc oficial -- toda chamada real PRECISA passar primeiro pelo ambiente trial (CNPJ
+ * `00000000000000`) antes de confiar nisto contra uma empresa de cliente de verdade.
+ * Mesma disciplina já aplicada em `GERARDAS12`/`GERARDASPDF21` (doc oficial errou
+ * campo/formato nos dois -- esperado que erre aqui também).
  *
- * Escopo da v1 (ver plano): só Anexo I/II (comércio/indústria) e III/IV (serviço) --
- * Anexo V bloqueado (código idAtividade nunca confirmado), e receita com PIS/COFINS já
- * recolhido por ST/monofásico isolado também bloqueada (tabela de idAtividade encontrada
- * só distingue tratamento de ICMS/ISS, não PIS/COFINS). RBT12 continua bruto -- nenhuma
- * mudança nisso, só decide o idAtividade/payload do mês sendo transmitido.
+ * Fase 1 (2026-12-05, ver plano PGDAS-D): ICMS-ST/monofásico e PIS/COFINS-ST/monofásico
+ * já saem com `qualificacoesTributarias` real no payload (antes PIS/COFINS bloqueava a
+ * transmissão, ICMS ia sem qualificação nenhuma) -- ver `adicionarAtividadesComercioIndustria`/
+ * `adicionarAtividadeServico` e `CalcularApuracaoSimplesUseCase.gruposQualificacao*`. Anexo
+ * V desbloqueado (não tinha base real pro bloqueio, ver `id-atividade-pgdasd.ts`). FS12
+ * (`folhasSalario`) incluído quando obrigatório (PA >= 11/2026, ou serviço sujeito a Fator
+ * R), fonte eSocial com fallback de conta flagada (`CalcularFatorRUseCase.obterFolhaPorMes`).
+ *
+ * Fase 2 (2026-12-05): NFS-e (`notas-servico`, direcao=saida/status=aprovada) agora é fonte
+ * automática de receita de serviço -- fallback manual (`receitas_mensais_historico`) só
+ * quando não há nota eletrônica aprovada no mês. `codigoOutroMunicipio` real (derivado de
+ * `cLocPrestacao` da nota, ou digitado manualmente) -- ver `CalcularApuracaoSimplesUseCase`.
+ * Ainda fora de escopo: regime de caixa (sempre 0, tende a ficar obsoleto com a Reforma a
+ * partir de 2027).
  */
 @Injectable()
 export class TransmitirDeclaracaoPgdasdUseCase {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
-    @Inject(RECEITAS_MENSAIS_REPOSITORIO) private readonly receitasRepositorio: ReceitasMensaisRepositorioPort,
     @Inject(DAS_REPOSITORIO) private readonly dasRepositorio: DasRepositorioPort,
     private readonly exigirAssinaturaAtiva: ExigirAssinaturaAtivaUseCase,
     private readonly calcularApuracaoSimples: CalcularApuracaoSimplesUseCase,
+    private readonly calcularFatorR: CalcularFatorRUseCase,
     private readonly chamarServico: ChamarServicoSerproComCreditoService,
     private readonly gerarSegundaVia: GerarSegundaViaDasUseCase,
   ) {}
@@ -155,11 +163,9 @@ export class TransmitirDeclaracaoPgdasdUseCase {
   }
 
   /**
-   * Payload reconstruído da doc oficial (ver comentário de classe) -- `isencoes`/
-   * `reducoes`/`qualificacoesTributarias`/`exigibilidadesSuspensas` vazios (empresa sem
-   * regime especial, única hipótese coberta na v1). `tipoDeclaracao`/
+   * Payload reconstruído da doc oficial (ver comentário de classe). `tipoDeclaracao`/
    * `indicadorComparacao` são confiança baixa/média -- primeiro alvo a confirmar contra
-   * o trial.
+   * o trial. `folhasSalario` só entra quando obrigatório (ver `precisaFolhaSalario`).
    */
   private async montarPayload(
     empresa: Empresa,
@@ -169,13 +175,13 @@ export class TransmitirDeclaracaoPgdasdUseCase {
   ): Promise<Record<string, unknown>> {
     const atividades: Array<{ idAtividade: number; valorAtividade: number; receitasAtividade: unknown[] }> = [];
 
-    this.adicionarAtividadesComercioIndustria(atividades, apuracao.comercioIndustria);
+    this.adicionarAtividadesComercioIndustria(atividades, apuracao.comercioIndustria.anexo, apuracao.gruposQualificacaoComercioIndustria);
 
     if (apuracao.servico) {
       if (!chaveAtividadeServico) {
         throw new BadRequestException('Há receita de serviço no mês -- informe a atividade de serviço pra transmitir a declaração.');
       }
-      await this.adicionarAtividadeServico(atividades, apuracao.servico, competencia, empresa.id, chaveAtividadeServico);
+      this.adicionarAtividadeServico(atividades, apuracao.servico.anexo, apuracao.gruposQualificacaoServico, chaveAtividadeServico);
     }
 
     if (atividades.length === 0) {
@@ -184,89 +190,113 @@ export class TransmitirDeclaracaoPgdasdUseCase {
 
     const receitaTotal = atividades.reduce((acc, a) => acc + a.valorAtividade, 0);
 
+    const declaracao: Record<string, unknown> = {
+      tipoDeclaracao: 1,
+      receitaPaCompetenciaInterno: receitaTotal,
+      receitaPaCompetenciaExterno: 0,
+      receitaPaCaixaInterno: 0,
+      receitaPaCaixaExterno: 0,
+      estabelecimentos: [{ cnpjCompleto: empresa.cnpj, atividades }],
+    };
+
+    if (this.precisaFolhaSalario(competencia, chaveAtividadeServico)) {
+      const folha = await this.calcularFatorR.obterFolhaPorMes(empresa.id, competencia);
+      declaracao.folhasSalario = folha.map((f) => ({ pa: Number(f.pa), valor: f.valor }));
+    }
+
     return {
       cnpjCompleto: empresa.cnpj,
       pa: Number(competenciaParaAAAAMM(competencia)),
       indicadorTransmissao: true,
       indicadorComparacao: false,
-      declaracao: {
-        tipoDeclaracao: 1,
-        receitaPaCompetenciaInterno: receitaTotal,
-        receitaPaCompetenciaExterno: 0,
-        receitaPaCaixaInterno: 0,
-        receitaPaCaixaExterno: 0,
-        estabelecimentos: [{ cnpjCompleto: empresa.cnpj, atividades }],
-      },
+      declaracao,
     };
   }
 
-  /** Comércio/indústria -- bloqueia (lança erro) se houver receita com PIS/COFINS já recolhido isolado, que esta v1 não sabe representar. */
+  /**
+   * `folhasSalario` (FS12) é obrigatório no payload a partir do PA 11/2026, pra TODOS os
+   * anexos -- regra transitória da Reforma Tributária, vigente agora (confirmado contra a
+   * doc oficial, 2026-12-05). Fora dessa janela, só é obrigatório quando a atividade de
+   * serviço é sujeita a Fator R (decide III vs V).
+   */
+  private precisaFolhaSalario(competencia: string, chaveAtividadeServico: ChaveAtividadeServico | undefined): boolean {
+    const paNumero = Number(competenciaParaAAAAMM(competencia));
+    if (paNumero >= 202611) return true;
+    return !!chaveAtividadeServico && CATALOGO_ATIVIDADES_SERVICO[chaveAtividadeServico]?.sujeitoFatorR === true;
+  }
+
+  /**
+   * Agrupa por `idAtividade` (só depende de ICMS-ST/monofásico -- a tabela oficial não
+   * distingue PIS/COFINS no idAtividade de comércio/indústria, código fica sempre 1/2 ou
+   * 4/5). Cada grupo de qualificação vira 1 entrada em `receitasAtividade[]` dentro do
+   * `idAtividade` certo -- é aí que PIS/COFINS-ST/monofásico aparece de verdade.
+   */
   private adicionarAtividadesComercioIndustria(
     atividades: Array<{ idAtividade: number; valorAtividade: number; receitasAtividade: unknown[] }>,
-    segregacao: SegregacaoApurada,
+    anexo: AnexoSimplesNacional,
+    grupos: GrupoQualificacaoReceita[],
   ): void {
-    for (const balde of segregacao.baldes) {
-      if (balde.receita <= 0) continue;
-      if (balde.tipo === 'pis_cofins_ja_recolhido' || balde.tipo === 'ambos_ja_recolhidos') {
-        throw new BadRequestException(
-          'Há receita de comércio/indústria com PIS/COFINS já recolhido por substituição/monofásico -- esta v1 ainda não suporta declarar isso automaticamente, lance manualmente no Portal do Simples Nacional.',
-        );
-      }
-      const temIcmsSt = balde.tipo === 'icms_ja_recolhido';
-      atividades.push({
-        idAtividade: resolverIdAtividadeComercioIndustria(segregacao.anexo, temIcmsSt),
-        valorAtividade: balde.receita,
-        receitasAtividade: [{ valor: balde.receita, isencoes: [], reducoes: [], qualificacoesTributarias: [], exigibilidadesSuspensas: [] }],
-      });
+    const porIdAtividade = new Map<number, { valorAtividade: number; receitasAtividade: unknown[] }>();
+
+    for (const grupo of grupos) {
+      if (grupo.valor <= 0) continue;
+      const temIcmsStOuMonofasico = grupo.qualificacoes.some((q) => q.codigoTributo === CODIGO_TRIBUTO_PGDASD.ICMS);
+      const idAtividade = resolverIdAtividadeComercioIndustria(anexo, temIcmsStOuMonofasico);
+      const entrada = porIdAtividade.get(idAtividade) ?? { valorAtividade: 0, receitasAtividade: [] };
+      entrada.valorAtividade += grupo.valor;
+      entrada.receitasAtividade.push({ valor: grupo.valor, isencoes: [], reducoes: [], qualificacoesTributarias: grupo.qualificacoes, exigibilidadesSuspensas: [] });
+      porIdAtividade.set(idAtividade, entrada);
+    }
+
+    for (const [idAtividade, dados] of porIdAtividade) {
+      atividades.push({ idAtividade, ...dados });
     }
   }
 
-  private async adicionarAtividadeServico(
+  /**
+   * Serviço -- `idAtividade` DEPENDE de issRetidoNaFonte/issDevidoAOutroMunicipio (ver
+   * `resolverIdAtividadeServico`), que agora vêm por GRUPO (nota eletrônica pode ter uma
+   * mistura de retenção/município dentro da mesma competência, Fase 2 do plano PGDAS-D,
+   * 2026-12-05) -- diferente de comércio/indústria, onde o idAtividade só depende do
+   * ICMS-ST/monofásico. Por isso agrupa por idAtividade calculado, mesmo padrão de
+   * `adicionarAtividadesComercioIndustria`, em vez de um idAtividade único pra atividade toda.
+   */
+  private adicionarAtividadeServico(
     atividades: Array<{ idAtividade: number; valorAtividade: number; receitasAtividade: unknown[] }>,
-    segregacao: SegregacaoApurada,
-    competencia: string,
-    empresaId: string,
+    anexo: AnexoSimplesNacional,
+    grupos: GrupoQualificacaoReceita[],
     chaveAtividadeServico: ChaveAtividadeServico,
-  ): Promise<void> {
-    if (segregacao.receitaDoMes <= 0) return;
+  ): void {
+    const porIdAtividade = new Map<number, { valorAtividade: number; receitasAtividade: unknown[] }>();
 
-    const temPisCofinsOuAmbos = segregacao.baldes.some(
-      (b) => (b.tipo === 'pis_cofins_ja_recolhido' || b.tipo === 'ambos_ja_recolhidos') && b.receita > 0,
-    );
-    if (temPisCofinsOuAmbos) {
-      throw new BadRequestException(
-        'Há receita de serviço com PIS/COFINS já recolhido por substituição/monofásico -- esta v1 ainda não suporta declarar isso automaticamente.',
-      );
+    for (const grupo of grupos) {
+      if (grupo.valor <= 0) continue;
+      const issRetidoNaFonte = grupo.qualificacoes.some((q) => q.codigoTributo === CODIGO_TRIBUTO_PGDASD.ISS);
+      const issDevidoAOutroMunicipio = grupo.codigoOutroMunicipio !== null;
+
+      let idAtividade: number;
+      try {
+        idAtividade = resolverIdAtividadeServico(anexo, chaveAtividadeServico, issRetidoNaFonte, issDevidoAOutroMunicipio);
+      } catch (erro) {
+        if (erro instanceof AnexoNaoSuportadoPgdasdError) throw new BadRequestException(erro.message);
+        throw erro;
+      }
+
+      const entrada = porIdAtividade.get(idAtividade) ?? { valorAtividade: 0, receitasAtividade: [] };
+      entrada.valorAtividade += grupo.valor;
+      entrada.receitasAtividade.push({
+        valor: grupo.valor,
+        codigoOutroMunicipio: grupo.codigoOutroMunicipio,
+        isencoes: [],
+        reducoes: [],
+        qualificacoesTributarias: grupo.qualificacoes,
+        exigibilidadesSuspensas: [],
+      });
+      porIdAtividade.set(idAtividade, entrada);
     }
 
-    const receitasDoMes = await this.receitasRepositorio.listarPorPeriodo(empresaId, competencia, competencia);
-    const receitaServico = receitasDoMes.find((r) => r.tipoAtividade === 'servico');
-    const issRetidoNaFonte = receitaServico?.issRetidoNaFonte ?? false;
-    const issDevidoAOutroMunicipio = receitaServico?.issDevidoAOutroMunicipio ?? false;
-
-    let idAtividade: number;
-    try {
-      idAtividade = resolverIdAtividadeServico(segregacao.anexo, chaveAtividadeServico, issRetidoNaFonte, issDevidoAOutroMunicipio);
-    } catch (erro) {
-      if (erro instanceof AnexoNaoSuportadoPgdasdError) throw new BadRequestException(erro.message);
-      throw erro;
+    for (const [idAtividade, dados] of porIdAtividade) {
+      atividades.push({ idAtividade, ...dados });
     }
-
-    atividades.push({
-      idAtividade,
-      valorAtividade: segregacao.receitaDoMes,
-      receitasAtividade: [
-        {
-          valor: segregacao.receitaDoMes,
-          // Código IBGE do município do tomador -- não capturado ainda (gap de dados do
-          // plano), mesmo quando issDevidoAOutroMunicipio=true.
-          codigoOutroMunicipio: null,
-          isencoes: [],
-          reducoes: [],
-          qualificacoesTributarias: [],
-          exigibilidadesSuspensas: [],
-        },
-      ],
-    });
   }
 }

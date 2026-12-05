@@ -8,6 +8,7 @@ export interface DadosDefinirReceitaMensal {
   criadoPor: string;
   issRetidoNaFonte?: boolean;
   issDevidoAOutroMunicipio?: boolean;
+  codigoOutroMunicipio?: string | null;
 }
 
 export interface ReceitasMensaisRepositorioPort {

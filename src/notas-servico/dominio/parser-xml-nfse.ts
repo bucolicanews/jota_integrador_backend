@@ -36,6 +36,8 @@ export function parseXmlNfse(xmlBruto: string): NotaServicoExtraida {
   const emit = infNFSe.emit ?? {};
   const toma = infDPS.toma ?? {};
   const cServ = infDPS.serv?.cServ ?? {};
+  const locPrest = infDPS.serv?.locPrest ?? {};
+  const tribMun = infDPS.valores?.trib?.tribMun ?? {};
   const valores = infNFSe.valores ?? {};
 
   return {
@@ -55,6 +57,8 @@ export function parseXmlNfse(xmlBruto: string): NotaServicoExtraida {
     valorLiquido: paraNumero(valores.vLiq),
     valorIssqn: paraNumero(valores.vISSQN),
     valorBaseCalculo: paraNumero(valores.vBC),
+    tipoRetencaoIssqn: tribMun.tpRetISSQN !== undefined && tribMun.tpRetISSQN !== null ? String(tribMun.tpRetISSQN) : null,
+    codigoLocalPrestacao: locPrest.cLocPrestacao ?? null,
     xmlBruto: raiz,
   };
 }
