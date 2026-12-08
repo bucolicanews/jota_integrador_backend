@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AssinaturaXmlModule } from '../common/assinatura-xml/assinatura-xml.module';
 import { CertificadosModule } from '../certificados/certificados.module';
 import { ClientesModule } from '../clientes/clientes.module';
 import { ContasAReceberModule } from '../contas-a-receber/contas-a-receber.module';
@@ -51,7 +52,7 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
   // ContasAReceberModule/PlanoDeContasModule -- GerarLancamentoNfseEmitidaService (lançamento
   // automático na emissão) e validação das contas na config de lançamentos. Mesmo padrão de
   // NotasFiscaisModule.
-  imports: [EmpresasModule, CertificadosModule, CreditosModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule],
+  imports: [EmpresasModule, CertificadosModule, AssinaturaXmlModule, CreditosModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule],
   controllers: [EmpresaServicosFiscaisController, SeriesRpsDpsController, EmissaoNfseController],
   providers: [
     { provide: EMPRESA_SERVICOS_FISCAIS_REPOSITORIO, useClass: EmpresaServicosFiscaisRepositorioSupabase },

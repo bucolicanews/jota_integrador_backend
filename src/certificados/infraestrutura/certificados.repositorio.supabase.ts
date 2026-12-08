@@ -66,6 +66,19 @@ export class CertificadosRepositorioSupabase implements CertificadosRepositorioP
     return data ? { id: data.id, arquivoRef: data.arquivo_ref, senhaRef: data.senha_ref } : null;
   }
 
+  async listarEmpresasComCertificadoA1Ativo(): Promise<string[]> {
+    const { data, error } = await this.supabase.admin
+      .from('certificados')
+      .select('empresa_id')
+      .eq('tipo', 'A1')
+      .eq('status', 'ativo');
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao listar empresas com certificado A1 ativo: ${error.message}`);
+    }
+    return [...new Set((data as { empresa_id: string }[]).map((linha) => linha.empresa_id))];
+  }
+
   async criar(dados: DadosNovoCertificado): Promise<CertificadoMetadados> {
     const { data, error } = await this.supabase.admin
       .from('certificados')

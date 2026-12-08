@@ -51,6 +51,7 @@ import { SupabaseHooksModule } from './supabase-hooks/supabase-hooks.module';
 import { NotasFiscaisModule } from './notas-fiscais/notas-fiscais.module';
 import { NotasServicoModule } from './notas-servico/notas-servico.module';
 import { EmissaoNfseModule } from './emissao-nfse/emissao-nfse.module';
+import { DistribuicaoDfeSefazModule } from './distribuicao-dfe-sefaz/distribuicao-dfe-sefaz.module';
 import { SpedContabilModule } from './sped-contabil/sped-contabil.module';
 import { ApuracaoSimplesModule } from './apuracao-simples/apuracao-simples.module';
 import { ConsultaCnpjModule } from './consulta-cnpj/consulta-cnpj.module';
@@ -118,6 +119,7 @@ import { EsocialModule } from './esocial/esocial.module';
     NotasFiscaisModule,
     NotasServicoModule,
     EmissaoNfseModule,
+    DistribuicaoDfeSefazModule,
     SpedContabilModule,
     ApuracaoSimplesModule,
     ConsultaCnpjModule,

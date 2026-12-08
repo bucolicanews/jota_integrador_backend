@@ -65,6 +65,17 @@ export interface DadosNovaNotaFiscal {
   clienteId: string | null;
 }
 
+export interface DadosNovoEventoNotaFiscal {
+  empresaId: string;
+  /** Null quando o evento chega antes do procNFe correspondente (resEvento isolado) -- fica órfão por chaveAcesso até reconciliar. */
+  notaFiscalId: string | null;
+  chaveAcesso: string;
+  tipoEvento: string;
+  numeroSequencial: number;
+  protocolo: string | null;
+  xmlStorageRef: string;
+}
+
 export interface ConfiguracaoLancamentosNf {
   empresaId: string;
   contaPatrimonialEntradaId: string;
@@ -101,6 +112,10 @@ export interface NotasFiscaisRepositorioPort {
   obterDetalhe(id: string, empresaId: string): Promise<NotaFiscalDetalhe | null>;
   marcarAprovada(id: string, aprovadoPor: string, contaPagarId: string | null, contaReceberId: string | null): Promise<void>;
   marcarRejeitada(id: string, motivoRejeicao: string): Promise<void>;
+  /** Grava em notas_fiscais_eventos (append-only) -- nunca edita/apaga, nunca toca lançamento contábil. */
+  registrarEventoRecebido(dados: DadosNovoEventoNotaFiscal): Promise<void>;
+  /** Só chamado pra tpEvento=110111 (cancelamento) -- nunca reverte conta a pagar/lançamento já criado por marcarAprovada, isso continua manual. */
+  marcarCancelada(notaFiscalId: string, canceladaEm: string): Promise<void>;
 
   buscarConfiguracaoLancamentos(empresaId: string): Promise<ConfiguracaoLancamentosNf | null>;
   salvarConfiguracaoLancamentos(dados: DadosSalvarConfiguracaoLancamentosNf): Promise<void>;

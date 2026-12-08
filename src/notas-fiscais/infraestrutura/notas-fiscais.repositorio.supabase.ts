@@ -4,6 +4,7 @@ import { DirecaoNotaFiscal, ModeloNotaFiscal, StatusNotaFiscal } from '../domini
 import {
   ConfiguracaoLancamentosNf,
   DadosNovaNotaFiscal,
+  DadosNovoEventoNotaFiscal,
   DadosSalvarConfiguracaoLancamentosNf,
   ItemNotaFiscalPersistido,
   NotaFiscalDetalhe,
@@ -256,6 +257,27 @@ export class NotasFiscaisRepositorioSupabase implements NotasFiscaisRepositorioP
   async marcarRejeitada(id: string, motivoRejeicao: string): Promise<void> {
     const { error } = await this.supabase.admin.from('notas_fiscais').update({ status: 'rejeitada', motivo_rejeicao: motivoRejeicao }).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao rejeitar nota fiscal: ${error.message}`);
+  }
+
+  async registrarEventoRecebido(dados: DadosNovoEventoNotaFiscal): Promise<void> {
+    const { error } = await this.supabase.admin.from('notas_fiscais_eventos').insert({
+      nota_fiscal_id: dados.notaFiscalId,
+      empresa_id: dados.empresaId,
+      chave_acesso: dados.chaveAcesso,
+      tipo_evento: dados.tipoEvento,
+      numero_sequencial: dados.numeroSequencial,
+      protocolo: dados.protocolo,
+      xml_storage_ref: dados.xmlStorageRef,
+    });
+    if (error) throw new InternalServerErrorException(`Falha ao registrar evento de nota fiscal: ${error.message}`);
+  }
+
+  async marcarCancelada(notaFiscalId: string, canceladaEm: string): Promise<void> {
+    const { error } = await this.supabase.admin
+      .from('notas_fiscais')
+      .update({ cancelada_em: canceladaEm })
+      .eq('id', notaFiscalId);
+    if (error) throw new InternalServerErrorException(`Falha ao marcar nota fiscal cancelada: ${error.message}`);
   }
 
   async buscarConfiguracaoLancamentos(empresaId: string): Promise<ConfiguracaoLancamentosNf | null> {

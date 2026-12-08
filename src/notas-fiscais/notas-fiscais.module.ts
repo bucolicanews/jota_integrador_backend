@@ -93,6 +93,10 @@ import { StorageNotasFiscaisService } from './infraestrutura/storage-notas-fisca
   // aprovadas) em vez de duplicar a query. TokenAgenteGuard/AGENTES_NOTAS_FISCAIS_REPOSITORIO
   // exportados pro módulo notas-servico reaproveitar o mesmo agente local/token -- NFS-e não
   // é um tipo de credencial novo, é só mais um endpoint de upload da mesma máquina.
-  exports: [NOTAS_FISCAIS_REPOSITORIO, TokenAgenteGuard, AGENTES_NOTAS_FISCAIS_REPOSITORIO],
+  // IngerirNotaFiscalUseCase/StorageNotasFiscaisService exportados pro módulo
+  // distribuicao-dfe-sefaz reaproveitar sem mudar nada -- procNFe puxado da SEFAZ entra pelo
+  // MESMO caso de uso do agente local (dedupe por chave já embutido), e evento/resNFe usa o
+  // mesmo bucket privado pro XML cru.
+  exports: [NOTAS_FISCAIS_REPOSITORIO, TokenAgenteGuard, AGENTES_NOTAS_FISCAIS_REPOSITORIO, IngerirNotaFiscalUseCase, StorageNotasFiscaisService],
 })
 export class NotasFiscaisModule {}
