@@ -1,6 +1,8 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ApuracaoSimplesModule } from '../apuracao-simples/apuracao-simples.module';
 import { BancosModule } from '../bancos/bancos.module';
+import { AssinaturaXmlModule } from '../common/assinatura-xml/assinatura-xml.module';
+import { CertificadosModule } from '../certificados/certificados.module';
 import { ContasAPagarModule } from '../contas-a-pagar/contas-a-pagar.module';
 import { CreditosModule } from '../creditos/creditos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
@@ -44,6 +46,11 @@ import { TransmitirDeclaracaoDefisUseCase } from './aplicacao/casos-de-uso/trans
 import { ConsultarDeclaracoesDefisUseCase } from './aplicacao/casos-de-uso/consultar-declaracoes-defis.usecase';
 import { ConsultarUltimaDeclaracaoReciboDefisUseCase } from './aplicacao/casos-de-uso/consultar-ultima-declaracao-recibo-defis.usecase';
 import { ConsultarDeclaracaoReciboDefisUseCase } from './aplicacao/casos-de-uso/consultar-declaracao-recibo-defis.usecase';
+import { GerarGuiaDctfwebUseCase } from './aplicacao/casos-de-uso/gerar-guia-dctfweb.usecase';
+import { ConsultarReciboDctfwebUseCase } from './aplicacao/casos-de-uso/consultar-recibo-dctfweb.usecase';
+import { ConsultarDeclaracaoCompletaDctfwebUseCase } from './aplicacao/casos-de-uso/consultar-declaracao-completa-dctfweb.usecase';
+import { ConsultarXmlDeclaracaoDctfwebUseCase } from './aplicacao/casos-de-uso/consultar-xml-declaracao-dctfweb.usecase';
+import { TransmitirDeclaracaoDctfwebUseCase } from './aplicacao/casos-de-uso/transmitir-declaracao-dctfweb.usecase';
 import { DAS_REPOSITORIO } from './aplicacao/portas/das-repositorio.port';
 import { DasController } from './apresentacao/das.controller';
 import { DasSincronizacaoCron } from './infraestrutura/das-sincronizacao.cron';
@@ -64,6 +71,8 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     CreditosModule,
     SerproModule,
     PlanosModule,
+    CertificadosModule,
+    AssinaturaXmlModule,
     forwardRef(() => LancamentosContabeisModule),
     forwardRef(() => PlanoDeContasModule),
     forwardRef(() => BancosModule),
@@ -110,6 +119,11 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     ConsultarDeclaracoesDefisUseCase,
     ConsultarUltimaDeclaracaoReciboDefisUseCase,
     ConsultarDeclaracaoReciboDefisUseCase,
+    GerarGuiaDctfwebUseCase,
+    ConsultarReciboDctfwebUseCase,
+    ConsultarDeclaracaoCompletaDctfwebUseCase,
+    ConsultarXmlDeclaracaoDctfwebUseCase,
+    TransmitirDeclaracaoDctfwebUseCase,
     DasSincronizacaoCron,
   ],
 })

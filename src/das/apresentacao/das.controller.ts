@@ -53,6 +53,13 @@ import { TransmitirDeclaracaoDefisUseCase } from '../aplicacao/casos-de-uso/tran
 import { ConsultarDeclaracoesDefisUseCase } from '../aplicacao/casos-de-uso/consultar-declaracoes-defis.usecase';
 import { ConsultarUltimaDeclaracaoReciboDefisUseCase } from '../aplicacao/casos-de-uso/consultar-ultima-declaracao-recibo-defis.usecase';
 import { ConsultarDeclaracaoReciboDefisUseCase } from '../aplicacao/casos-de-uso/consultar-declaracao-recibo-defis.usecase';
+import { TransmitirDeclaracaoDctfwebDto } from './dto/transmitir-declaracao-dctfweb.dto';
+import { GerarGuiaDctfwebUseCase } from '../aplicacao/casos-de-uso/gerar-guia-dctfweb.usecase';
+import { ConsultarReciboDctfwebUseCase } from '../aplicacao/casos-de-uso/consultar-recibo-dctfweb.usecase';
+import { ConsultarDeclaracaoCompletaDctfwebUseCase } from '../aplicacao/casos-de-uso/consultar-declaracao-completa-dctfweb.usecase';
+import { ConsultarXmlDeclaracaoDctfwebUseCase } from '../aplicacao/casos-de-uso/consultar-xml-declaracao-dctfweb.usecase';
+import { TransmitirDeclaracaoDctfwebUseCase } from '../aplicacao/casos-de-uso/transmitir-declaracao-dctfweb.usecase';
+import { DadosPeriodoDctfweb } from '../dominio/dctfweb';
 
 @Controller('empresas/:empresaId/das')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
@@ -92,6 +99,11 @@ export class DasController {
     private readonly consultarDeclaracoesDefis: ConsultarDeclaracoesDefisUseCase,
     private readonly consultarUltimaDeclaracaoReciboDefis: ConsultarUltimaDeclaracaoReciboDefisUseCase,
     private readonly consultarDeclaracaoReciboDefis: ConsultarDeclaracaoReciboDefisUseCase,
+    private readonly gerarGuiaDctfweb: GerarGuiaDctfwebUseCase,
+    private readonly consultarReciboDctfweb: ConsultarReciboDctfwebUseCase,
+    private readonly consultarDeclaracaoCompletaDctfweb: ConsultarDeclaracaoCompletaDctfwebUseCase,
+    private readonly consultarXmlDeclaracaoDctfweb: ConsultarXmlDeclaracaoDctfwebUseCase,
+    private readonly transmitirDeclaracaoDctfweb: TransmitirDeclaracaoDctfwebUseCase,
   ) {}
 
   @Get()
@@ -351,6 +363,92 @@ export class DasController {
     await this.exigirPosse(empresaId, usuarioAtual);
     if (!idDefis) throw new BadRequestException('idDefis é obrigatório');
     return this.consultarDeclaracaoReciboDefis.executar(empresaId, idDefis);
+  }
+
+  /** Monta DadosPeriodoDctfweb a partir de query params -- categoria vem como string na URL, igual todo outro query param. */
+  private montarPeriodoDctfweb(categoria: string, anoPA: string, mesPA?: string, diaPA?: string, cnoAfericao?: string, numeroReciboEntrega?: string, numProcReclamatoria?: string): DadosPeriodoDctfweb {
+    if (!categoria) throw new BadRequestException('categoria é obrigatória');
+    if (!anoPA) throw new BadRequestException('anoPA é obrigatório (AAAA)');
+    return { categoria: Number(categoria), anoPA, mesPA, diaPA, cnoAfericao, numeroReciboEntrega, numProcReclamatoria };
+  }
+
+  /** GERARGUIA31 (DCTFWEB) -- DARF de declaração já ativa (já transmitida). */
+  @Get('dctfweb/guia')
+  async gerarGuiaDctfwebRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('categoria') categoria: string,
+    @Query('anoPA') anoPA: string,
+    @Query('mesPA') mesPA: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.gerarGuiaDctfweb.executar(empresaId, this.montarPeriodoDctfweb(categoria, anoPA, mesPA));
+  }
+
+  /** CONSRECIBO32 (DCTFWEB) -- recibo de transmissão de declaração já entregue. */
+  @Get('dctfweb/recibo')
+  async consultarReciboDctfwebRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('categoria') categoria: string,
+    @Query('anoPA') anoPA: string,
+    @Query('mesPA') mesPA: string,
+    @Query('diaPA') diaPA: string,
+    @Query('cnoAfericao') cnoAfericao: string,
+    @Query('numeroReciboEntrega') numeroReciboEntrega: string,
+    @Query('numProcReclamatoria') numProcReclamatoria: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.consultarReciboDctfweb.executar(empresaId, this.montarPeriodoDctfweb(categoria, anoPA, mesPA, diaPA, cnoAfericao, numeroReciboEntrega, numProcReclamatoria));
+  }
+
+  /** CONSDECCOMPLETA33 (DCTFWEB) -- relatório completo de declaração já transmitida. */
+  @Get('dctfweb/declaracao-completa')
+  async consultarDeclaracaoCompletaDctfwebRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('categoria') categoria: string,
+    @Query('anoPA') anoPA: string,
+    @Query('mesPA') mesPA: string,
+    @Query('diaPA') diaPA: string,
+    @Query('cnoAfericao') cnoAfericao: string,
+    @Query('numeroReciboEntrega') numeroReciboEntrega: string,
+    @Query('numProcReclamatoria') numProcReclamatoria: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.consultarDeclaracaoCompletaDctfweb.executar(empresaId, this.montarPeriodoDctfweb(categoria, anoPA, mesPA, diaPA, cnoAfericao, numeroReciboEntrega, numProcReclamatoria));
+  }
+
+  /** CONSXMLDECLARACAO38 (DCTFWEB) -- XML de declaração já transmitida, ou gera o XML (ainda sem assinar) de uma declaração em andamento. */
+  @Get('dctfweb/xml-declaracao')
+  async consultarXmlDeclaracaoDctfwebRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Query('categoria') categoria: string,
+    @Query('anoPA') anoPA: string,
+    @Query('mesPA') mesPA: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.consultarXmlDeclaracaoDctfweb.executar(empresaId, this.montarPeriodoDctfweb(categoria, anoPA, mesPA));
+  }
+
+  /** TRANSDECLARACAO310 (DCTFWEB) -- assina e transmite a declaração em andamento. AÇÃO IRREVERSÍVEL. */
+  @Post('dctfweb/transmitir-declaracao')
+  async transmitirDeclaracaoDctfwebRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: TransmitirDeclaracaoDctfwebDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<RegistroHistoricoConsulta> {
+    await this.exigirPosse(empresaId, usuarioAtual);
+    return this.transmitirDeclaracaoDctfweb.executar(empresaId, {
+      categoria: dto.categoria,
+      anoPA: dto.anoPA,
+      mesPA: dto.mesPA,
+      diaPA: dto.diaPA,
+      cnoAfericao: dto.cnoAfericao,
+      numeroReciboEntrega: dto.numeroReciboEntrega,
+      numProcReclamatoria: dto.numProcReclamatoria,
+    });
   }
 
   /** PEDIDOSPARC2x3 -- lista pedidos de parcelamento MEI (PARCMEI/PARCMEI-ESP/PERTMEI/RELPMEI, query "programa"). */

@@ -6,21 +6,23 @@ const BUCKET = 'historico-consultas-servico';
 const EXPIRACAO_SIGNED_URL_SEGUNDOS = 300;
 
 /**
- * Bucket privado dos PDFs do histórico de consultas avançadas (CONSULTIMADECREC14 e
- * COMPARRECADACAO72, hoje os únicos serviços de gap que devolvem PDF) -- mesmo padrão
- * de StorageCcmeiService/StorageDasService: nunca base64 na tabela, nunca signed URL
- * persistida (expira em 300s), sempre regenerada na leitura.
+ * Bucket privado dos PDFs/XMLs do histórico de consultas avançadas (CONSULTIMADECREC14,
+ * COMPARRECADACAO72, DCTFWEB) -- mesmo padrão de StorageCcmeiService/StorageDasService:
+ * nunca base64 na tabela, nunca signed URL persistida (expira em 300s), sempre
+ * regenerada na leitura.
  */
 @Injectable()
 export class StorageHistoricoConsultasService {
   constructor(private readonly supabase: SupabaseService) {}
 
-  async armazenar(empresaId: string, idServico: string, pdfBase64: string): Promise<string> {
-    const ref = `${empresaId}/${idServico}/${randomUUID()}.pdf`;
-    const conteudo = Buffer.from(pdfBase64, 'base64');
-    const { error } = await this.supabase.admin.storage.from(BUCKET).upload(ref, conteudo, { contentType: 'application/pdf' });
+  /** `extensao` default 'pdf' preserva todo chamador existente -- só CONSXMLDECLARACAO38 (DCTFWEB) passa 'xml' até agora. */
+  async armazenar(empresaId: string, idServico: string, conteudoBase64: string, extensao: 'pdf' | 'xml' = 'pdf'): Promise<string> {
+    const ref = `${empresaId}/${idServico}/${randomUUID()}.${extensao}`;
+    const conteudo = Buffer.from(conteudoBase64, 'base64');
+    const contentType = extensao === 'xml' ? 'application/xml' : 'application/pdf';
+    const { error } = await this.supabase.admin.storage.from(BUCKET).upload(ref, conteudo, { contentType });
     if (error) {
-      throw new InternalServerErrorException(`Falha ao gravar PDF do histórico: ${error.message}`);
+      throw new InternalServerErrorException(`Falha ao gravar ${extensao.toUpperCase()} do histórico: ${error.message}`);
     }
     return ref;
   }

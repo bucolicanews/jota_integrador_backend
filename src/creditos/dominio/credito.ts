@@ -32,6 +32,10 @@ export const CUSTO_POR_OPERACAO: Record<string, number> = {
   // DEFIS (declaração anual Simples Nacional ME/EPP) -- mesmo preço pra Transmitir/
   // Consultar declarações/Consultar última/Consultar por id, igual padrão DASN_SIMEI.
   DEFIS: 3,
+  // DCTFWEB (declaração mensal/13º de débitos federais previdenciários) -- mesmo preço
+  // compartilhado pelos 5 serviços (gerar guia/consultar recibo/consultar completa/
+  // consultar xml/transmitir), mesma lógica de DEFIS/DASN_SIMEI.
+  DCTFWEB: 3,
 };
 
 export function custoDaOperacao(tipoOperacao: string): number {
