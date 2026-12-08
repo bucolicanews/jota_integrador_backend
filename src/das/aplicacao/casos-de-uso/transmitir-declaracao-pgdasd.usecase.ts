@@ -8,6 +8,7 @@ import { VERIFICAR_ACESSO_SERPRO, VerificarAcessoSerproPort } from '../../../ser
 import { ExigirAssinaturaAtivaUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { competenciaParaAAAAMM } from '../../dominio/das';
 import { AnexoNaoSuportadoPgdasdError, resolverIdAtividadeComercioIndustria, resolverIdAtividadeServico } from '../../dominio/id-atividade-pgdasd';
+import { ufPorCodigoMunicipio } from '../../dominio/uf-por-codigo-municipio';
 import { DAS_REPOSITORIO, DasRepositorioPort } from '../portas/das-repositorio.port';
 import { ChamarServicoSerproComCreditoService } from './chamar-servico-serpro-com-credito.service';
 import { GerarSegundaViaDasUseCase } from './gerar-segunda-via-das.usecase';
@@ -196,6 +197,15 @@ export class TransmitirDeclaracaoPgdasdUseCase {
       receitaPaCompetenciaExterno: 0,
       receitaPaCaixaInterno: 0,
       receitaPaCaixaExterno: 0,
+      // RBT12 mês a mês -- confirmado contra o cenário oficial (cenarios_trial/cenarios_pgdasd):
+      // campo obrigatório, achado faltando ao testar contra o trial (2026-12-05). Este sistema
+      // não distingue mercado interno/externo (sem exportação rastreada), por isso valorExterno
+      // sempre 0 -- mesmo princípio de receitaPaCompetenciaExterno acima.
+      receitasBrutasAnteriores: apuracao.rbt12.meses.map((mes) => ({
+        pa: Number(competenciaParaAAAAMM(mes.competencia)),
+        valorInterno: mes.comercioIndustria + mes.servico,
+        valorExterno: 0,
+      })),
       estabelecimentos: [{ cnpjCompleto: empresa.cnpj, atividades }],
     };
 
@@ -287,6 +297,10 @@ export class TransmitirDeclaracaoPgdasdUseCase {
       entrada.receitasAtividade.push({
         valor: grupo.valor,
         codigoOutroMunicipio: grupo.codigoOutroMunicipio,
+        // Confirmado contra o cenário oficial: outraUf acompanha codigoOutroMunicipio no
+        // payload (achado faltando ao testar contra o trial, 2026-12-05) -- derivado do
+        // próprio código (2 primeiros dígitos = UF do IBGE), nunca pede esse dado de novo.
+        outraUf: grupo.codigoOutroMunicipio ? ufPorCodigoMunicipio(grupo.codigoOutroMunicipio) : null,
         isencoes: [],
         reducoes: [],
         qualificacoesTributarias: grupo.qualificacoes,
