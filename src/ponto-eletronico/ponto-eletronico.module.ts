@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { EmpresasModule } from '../empresas/empresas.module';
+import { FolhaPagamentoModule } from '../folha-pagamento/folha-pagamento.module';
 import { AjustarRegistrosDoDiaUseCase } from './aplicacao/casos-de-uso/ajustar-registros-do-dia.usecase';
 import { CancelarFeriasUseCase } from './aplicacao/casos-de-uso/cancelar-ferias.usecase';
 import { ConfigurarFuncionarioUseCase } from './aplicacao/casos-de-uso/configurar-funcionario.usecase';
@@ -24,7 +25,11 @@ import { RegistrosPontoRepositorioSupabase } from './infraestrutura/registros-po
 import { StoragePontoService } from './infraestrutura/storage-ponto.service';
 
 @Module({
-  imports: [EmpresasModule],
+  // forwardRef(FolhaPagamentoModule) -- ObterConfiguracaoFuncionarioUseCase lê FUNCIONARIOS_
+  // REPOSITORIO pra fallback de escala/carga horária (funcionarios é a fonte única, ver
+  // comentário na migration); FolhaPagamentoModule importa este módulo de volta (ObterResumo
+  // MensalUseCase), por isso o ciclo nos dois lados.
+  imports: [EmpresasModule, forwardRef(() => FolhaPagamentoModule)],
   controllers: [PontoEletronicoController],
   providers: [
     { provide: REGISTROS_PONTO_REPOSITORIO, useClass: RegistrosPontoRepositorioSupabase },
@@ -46,5 +51,9 @@ import { StoragePontoService } from './infraestrutura/storage-ponto.service';
     ObterUrlSelfieUseCase,
     ObterUrlAtestadoUseCase,
   ],
+  // ObterResumoMensalUseCase exportado pro módulo folha-pagamento reaproveitar
+  // extra100Minutos/diasComFaltaInjustificada no cálculo mensal, sem duplicar a lógica de
+  // resumo (que já lê ponto_registros+ponto_ferias+configuração).
+  exports: [ObterResumoMensalUseCase],
 })
 export class PontoEletronicoModule {}

@@ -52,6 +52,10 @@ export class ConfiguracaoFuncionarioRepositorioSupabase implements ConfiguracaoF
       diasFolgaFixos: linha.dias_folga_fixos,
       folgaDomingoObrigatoria: linha.folga_domingo_obrigatoria,
       dataInicioContrato: linha.data_inicio_contrato,
+      // Esta tabela não tem coluna pra isso -- ObterConfiguracaoFuncionarioUseCase sempre
+      // sobrescreve com o valor da ficha (funcionarios), não importa se há override ou não.
+      cargaHorariaSemanal: null,
+      tipoEscala: null,
     };
   }
 }

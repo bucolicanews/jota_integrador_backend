@@ -10,6 +10,7 @@ import { ModulosModule } from './common/modulos/modulos.module';
 import { UsuarioSistemaModule } from './common/usuario-sistema/usuario-sistema.module';
 import { AuditoriaModule } from './common/auditoria/auditoria.module';
 import { CofreModule } from './common/cofre/cofre.module';
+import { R2Module } from './common/r2/r2.module';
 import { AuthModule } from './auth/auth.module';
 import { EmpresasModule } from './empresas/empresas.module';
 import { CadastroEmpresaModule } from './cadastro-empresa/cadastro-empresa.module';
@@ -56,6 +57,7 @@ import { SpedContabilModule } from './sped-contabil/sped-contabil.module';
 import { ApuracaoSimplesModule } from './apuracao-simples/apuracao-simples.module';
 import { ConsultaCnpjModule } from './consulta-cnpj/consulta-cnpj.module';
 import { EsocialModule } from './esocial/esocial.module';
+import { FolhaPagamentoModule } from './folha-pagamento/folha-pagamento.module';
 
 @Module({
   imports: [
@@ -78,6 +80,7 @@ import { EsocialModule } from './esocial/esocial.module';
     UsuarioSistemaModule,
     AuditoriaModule,
     CofreModule,
+    R2Module,
     AuthModule,
     EmpresasModule,
     CadastroEmpresaModule,
@@ -124,6 +127,7 @@ import { EsocialModule } from './esocial/esocial.module';
     ApuracaoSimplesModule,
     ConsultaCnpjModule,
     EsocialModule,
+    FolhaPagamentoModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
