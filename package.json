@@ -21,7 +21,7 @@
     "test:e2e": "cross-env DOTENV_CONFIG_PATH=.env.test jest --config test/jest-e2e.json --runInBand",
     "bootstrap:admin": "ts-node -P scripts/tsconfig.json -r tsconfig-paths/register scripts/bootstrap-super-admin.ts",
     "backfill:cst-pis-cofins": "ts-node -P scripts/tsconfig.json -r tsconfig-paths/register scripts/backfill-cst-pis-cofins.ts",
-    "postinstall": "git config core.hooksPath .githooks"
+    "postinstall": "git rev-parse --git-dir > /dev/null 2>&1 && git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",
