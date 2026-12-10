@@ -6,6 +6,33 @@ import {
   TipoTabelaTributaria,
 } from '../aplicacao/portas/tabelas-tributarias-repositorio.port';
 
+interface LinhaTabelaVigente {
+  id: string;
+  parametros: Record<string, number> | null;
+}
+
+interface LinhaFaixaVigente {
+  ordem: number;
+  valor_de: number;
+  valor_ate: number | null;
+  aliquota_percentual: number;
+  parcela_deduzir: number;
+}
+
+function mapearTabelaVigente(tabela: LinhaTabelaVigente, faixas: LinhaFaixaVigente[]): TabelaTributariaVigente {
+  return {
+    id: tabela.id,
+    parametros: tabela.parametros ?? {},
+    faixas: faixas.map((f) => ({
+      ordem: f.ordem,
+      valorDe: f.valor_de,
+      valorAte: f.valor_ate,
+      aliquotaPercentual: f.aliquota_percentual,
+      parcelaDeduzir: f.parcela_deduzir,
+    })),
+  };
+}
+
 /** Mesmo padrão de busca por vigência de `ImportarRemuneracaoEsocialUseCase.calcularFgts` (src/esocial), que fica intocado -- essa é a abstração nova que os casos de uso do módulo folha-pagamento usam. */
 @Injectable()
 export class TabelasTributariasRepositorioSupabase implements TabelasTributariasRepositorioPort {
@@ -40,16 +67,6 @@ export class TabelasTributariasRepositorioSupabase implements TabelasTributarias
 
     if (erroFaixas) throw new InternalServerErrorException(`Falha ao buscar faixas da tabela tributária "${tipo}": ${erroFaixas.message}`);
 
-    return {
-      id: tabela.id,
-      parametros: (tabela.parametros as Record<string, number>) ?? {},
-      faixas: (faixas ?? []).map((f) => ({
-        ordem: f.ordem,
-        valorDe: f.valor_de,
-        valorAte: f.valor_ate,
-        aliquotaPercentual: f.aliquota_percentual,
-        parcelaDeduzir: f.parcela_deduzir,
-      })),
-    };
+    return mapearTabelaVigente(tabela, faixas ?? []);
   }
 }

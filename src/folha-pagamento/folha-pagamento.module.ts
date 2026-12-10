@@ -10,6 +10,7 @@ import { AtualizarRubricaFolhaUseCase } from './aplicacao/casos-de-uso/atualizar
 import { BuscarConfiguracaoFolhaUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-folha.usecase';
 import { BuscarConfiguracaoLancamentosFolhaUseCase } from './aplicacao/casos-de-uso/buscar-configuracao-lancamentos-folha.usecase';
 import { CalcularFolhaMensalUseCase } from './aplicacao/casos-de-uso/calcular-folha-mensal.usecase';
+import { CriarFuncionarioComAcessoUseCase } from './aplicacao/casos-de-uso/criar-funcionario-com-acesso.usecase';
 import { CriarFuncionarioUseCase } from './aplicacao/casos-de-uso/criar-funcionario.usecase';
 import { CriarRubricaFixaFuncionarioUseCase } from './aplicacao/casos-de-uso/criar-rubrica-fixa-funcionario.usecase';
 import { CriarRubricaFolhaUseCase } from './aplicacao/casos-de-uso/criar-rubrica-folha.usecase';
@@ -70,6 +71,7 @@ import { TabelasTributariasRepositorioSupabase } from './infraestrutura/tabelas-
     { provide: TABELAS_TRIBUTARIAS_ADMIN_REPOSITORIO, useClass: TabelasTributariasAdminRepositorioSupabase },
     GerarTitulosFolhaService,
     CriarFuncionarioUseCase,
+    CriarFuncionarioComAcessoUseCase,
     ListarFuncionariosUseCase,
     AtualizarFuncionarioUseCase,
     DesativarFuncionarioUseCase,

@@ -52,7 +52,7 @@ export class FuncionarioDocumentosRepositorioSupabase implements FuncionarioDocu
       .single();
 
     if (error || !data) throw new InternalServerErrorException(`Falha ao cadastrar documento do funcionário: ${error?.message}`);
-    return mapear(data as LinhaDocumentoFuncionario);
+    return mapear(data);
   }
 
   async buscarPorId(id: string, funcionarioId: string): Promise<DocumentoFuncionario | null> {
@@ -64,7 +64,7 @@ export class FuncionarioDocumentosRepositorioSupabase implements FuncionarioDocu
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar documento do funcionário: ${error.message}`);
-    return data ? mapear(data as LinhaDocumentoFuncionario) : null;
+    return data ? mapear(data) : null;
   }
 
   async listarPorFuncionario(funcionarioId: string): Promise<DocumentoFuncionario[]> {

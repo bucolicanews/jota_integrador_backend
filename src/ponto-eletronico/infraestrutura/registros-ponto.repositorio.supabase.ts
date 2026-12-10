@@ -54,7 +54,7 @@ export class RegistrosPontoRepositorioSupabase implements RegistrosPontoReposito
       .select(COLUNAS)
       .single();
     if (error) throw new InternalServerErrorException(`Falha ao criar registro de ponto: ${error.message}`);
-    return this.mapear(data as LinhaRegistro);
+    return this.mapear(data);
   }
 
   async listar(filtro: FiltroRegistros): Promise<RegistroPonto[]> {
@@ -72,7 +72,7 @@ export class RegistrosPontoRepositorioSupabase implements RegistrosPontoReposito
   async obterPorId(id: string): Promise<RegistroPonto | null> {
     const { data, error } = await this.supabase.admin.from('ponto_registros').select(COLUNAS).eq('id', id).maybeSingle();
     if (error) throw new InternalServerErrorException(`Falha ao buscar registro de ponto: ${error.message}`);
-    return data ? this.mapear(data as LinhaRegistro) : null;
+    return data ? this.mapear(data) : null;
   }
 
   async obterUltimaBatidaDoDia(usuarioId: string, inicioDia: string, fimDia: string): Promise<RegistroPonto | null> {
@@ -87,7 +87,7 @@ export class RegistrosPontoRepositorioSupabase implements RegistrosPontoReposito
       .limit(1)
       .maybeSingle();
     if (error) throw new InternalServerErrorException(`Falha ao buscar última batida: ${error.message}`);
-    return data ? this.mapear(data as LinhaRegistro) : null;
+    return data ? this.mapear(data) : null;
   }
 
   async excluirBatidasDoDia(usuarioId: string, inicioDia: string, fimDia: string): Promise<void> {

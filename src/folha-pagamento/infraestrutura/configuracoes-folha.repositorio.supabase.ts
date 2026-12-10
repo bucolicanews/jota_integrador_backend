@@ -6,7 +6,27 @@ import {
   DadosSalvarConfiguracaoFolha,
 } from '../aplicacao/portas/configuracoes-folha-repositorio.port';
 
+interface LinhaConfiguracaoFolha {
+  empresa_id: string;
+  rat_aliquota_percentual: number | null;
+  fap_ajuste: number | null;
+  terceiros_percentual: number | null;
+  anexo_simples_nacional: string | null;
+  percentual_hora_extra: number | null;
+}
+
 const COLUNAS = 'empresa_id, rat_aliquota_percentual, fap_ajuste, terceiros_percentual, anexo_simples_nacional, percentual_hora_extra';
+
+function mapear(linha: LinhaConfiguracaoFolha): ConfiguracaoFolhaPagamento {
+  return {
+    empresaId: linha.empresa_id,
+    ratAliquotaPercentual: linha.rat_aliquota_percentual,
+    fapAjuste: linha.fap_ajuste,
+    terceirosPercentual: linha.terceiros_percentual,
+    anexoSimplesNacional: linha.anexo_simples_nacional,
+    percentualHoraExtra: linha.percentual_hora_extra,
+  };
+}
 
 @Injectable()
 export class ConfiguracoesFolhaRepositorioSupabase implements ConfiguracoesFolhaRepositorioPort {
@@ -16,15 +36,7 @@ export class ConfiguracoesFolhaRepositorioSupabase implements ConfiguracoesFolha
     const { data, error } = await this.supabase.admin.from('configuracoes_folha_pagamento').select(COLUNAS).eq('empresa_id', empresaId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar configuração da folha: ${error.message}`);
-    if (!data) return null;
-    return {
-      empresaId: data.empresa_id,
-      ratAliquotaPercentual: data.rat_aliquota_percentual,
-      fapAjuste: data.fap_ajuste,
-      terceirosPercentual: data.terceiros_percentual,
-      anexoSimplesNacional: data.anexo_simples_nacional,
-      percentualHoraExtra: data.percentual_hora_extra,
-    };
+    return data ? mapear(data) : null;
   }
 
   async salvar(dados: DadosSalvarConfiguracaoFolha): Promise<void> {

@@ -77,8 +77,12 @@ export class PontoEletronicoController {
     private readonly obterUrlAtestado: ObterUrlAtestadoUseCase,
   ) {}
 
+  // Sem @Papeis -- mesmo padrão das rotas de listar/resumo/configuração abaixo. Qualquer
+  // papel (de sistema ou customizado pela própria empresa) com a permissão abaixo bate
+  // ponto; antes só os 2 papéis de sistema por nome literal passavam, mesmo com a
+  // permissão concedida (bug real: funcionário com papel customizado "só ponto" nunca
+  // conseguia bater ponto).
   @Post('batidas')
-  @Papeis(Papel.OPERADOR_CONTADOR, Papel.OPERADOR_EMPRESA)
   @ExigirPermissao('ponto_eletronico:criar')
   @UseInterceptors(FileInterceptor('selfie', { storage: memoryStorage(), limits: { fileSize: TAMANHO_MAXIMO_ARQUIVO } }))
   async bater(

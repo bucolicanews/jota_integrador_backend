@@ -24,7 +24,7 @@ export class ConfiguracaoFuncionarioRepositorioSupabase implements ConfiguracaoF
   async obterPorUsuario(usuarioId: string): Promise<ConfiguracaoFuncionario | null> {
     const { data, error } = await this.supabase.admin.from('ponto_configuracao_funcionario').select(COLUNAS).eq('usuario_id', usuarioId).maybeSingle();
     if (error) throw new InternalServerErrorException(`Falha ao buscar configuração de jornada: ${error.message}`);
-    return data ? this.mapear(data as LinhaConfiguracao) : null;
+    return data ? this.mapear(data) : null;
   }
 
   async upsert(usuarioId: string, dados: DadosConfiguracaoFuncionario): Promise<ConfiguracaoFuncionario> {
@@ -41,7 +41,7 @@ export class ConfiguracaoFuncionarioRepositorioSupabase implements ConfiguracaoF
       .select(COLUNAS)
       .single();
     if (error) throw new InternalServerErrorException(`Falha ao salvar configuração de jornada: ${error.message}`);
-    return this.mapear(data as LinhaConfiguracao);
+    return this.mapear(data);
   }
 
   private mapear(linha: LinhaConfiguracao): ConfiguracaoFuncionario {

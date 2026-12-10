@@ -123,21 +123,21 @@ export class FuncionariosRepositorioSupabase implements FuncionariosRepositorioP
       .single();
 
     if (error || !data) throw new InternalServerErrorException(`Falha ao cadastrar funcionário: ${error?.message}`);
-    return mapear(data as LinhaFuncionario);
+    return mapear(data);
   }
 
   async buscarPorId(id: string, empresaId: string): Promise<Funcionario | null> {
     const { data, error } = await this.supabase.admin.from('funcionarios').select(COLUNAS).eq('id', id).eq('empresa_id', empresaId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar funcionário: ${error.message}`);
-    return data ? mapear(data as LinhaFuncionario) : null;
+    return data ? mapear(data) : null;
   }
 
   async buscarPorUsuarioId(usuarioId: string): Promise<Funcionario | null> {
     const { data, error } = await this.supabase.admin.from('funcionarios').select(COLUNAS).eq('usuario_id', usuarioId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar funcionário por usuário: ${error.message}`);
-    return data ? mapear(data as LinhaFuncionario) : null;
+    return data ? mapear(data) : null;
   }
 
   async listarPorEmpresa(empresaId: string, somenteAtivos = true): Promise<Funcionario[]> {

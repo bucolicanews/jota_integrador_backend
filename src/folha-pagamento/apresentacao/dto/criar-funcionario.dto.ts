@@ -1,4 +1,4 @@
-import { IsArray, IsDateString, IsIn, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
+import { IsArray, IsDateString, IsEmail, IsIn, IsNumber, IsOptional, IsString, IsUUID, Min, MinLength } from 'class-validator';
 
 const DIAS_SEMANA_VALIDOS = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 
@@ -111,4 +111,17 @@ export class CriarFuncionarioDto {
   @IsOptional()
   @IsString()
   enderecoUf?: string | null;
+
+  // Acesso ao sistema é opcional e decidido aqui mesmo, na ficha -- nunca cadastro
+  // separado de usuário. Os dois juntos (nem um, nem outro) viram login+folha de ponto via
+  // CriarFuncionarioComAcessoUseCase; informar só um dos dois é erro de uso (ver usecase).
+  @IsOptional()
+  @IsEmail()
+  acessoEmail?: string | null;
+
+  // Nome de qualquer linha de `papeis` (de sistema ou customizado pela própria empresa) --
+  // dinâmico desde 2026-11-08, mesmo princípio de CriarUsuarioDto.papel, sem @IsIn fechado.
+  @IsOptional()
+  @MinLength(1)
+  acessoPapel?: string | null;
 }

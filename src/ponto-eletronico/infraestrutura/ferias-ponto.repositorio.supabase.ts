@@ -41,7 +41,7 @@ export class FeriasPontoRepositorioSupabase implements FeriasPontoRepositorioPor
       .select(COLUNAS)
       .single();
     if (error) throw new InternalServerErrorException(`Falha ao criar férias: ${error.message}`);
-    return this.mapear(data as LinhaFerias);
+    return this.mapear(data);
   }
 
   async listarPorUsuario(usuarioId: string): Promise<FeriasPonto[]> {
@@ -70,7 +70,7 @@ export class FeriasPontoRepositorioSupabase implements FeriasPontoRepositorioPor
   async obterPorId(id: string): Promise<FeriasPonto | null> {
     const { data, error } = await this.supabase.admin.from('ponto_ferias').select(COLUNAS).eq('id', id).maybeSingle();
     if (error) throw new InternalServerErrorException(`Falha ao buscar férias: ${error.message}`);
-    return data ? this.mapear(data as LinhaFerias) : null;
+    return data ? this.mapear(data) : null;
   }
 
   async atualizarStatus(id: string, status: StatusFerias): Promise<void> {

@@ -69,14 +69,14 @@ export class RubricasFolhaRepositorioSupabase implements RubricasFolhaRepositori
       .single();
 
     if (error || !data) throw new InternalServerErrorException(`Falha ao cadastrar rubrica: ${error?.message}`);
-    return mapear(data as LinhaRubricaFolha);
+    return mapear(data);
   }
 
   async buscarPorId(id: string, empresaId: string): Promise<RubricaFolha | null> {
     const { data, error } = await this.supabase.admin.from('rubricas_folha').select(COLUNAS).eq('id', id).eq('empresa_id', empresaId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar rubrica: ${error.message}`);
-    return data ? mapear(data as LinhaRubricaFolha) : null;
+    return data ? mapear(data) : null;
   }
 
   async listarPorEmpresa(empresaId: string, somenteAtivas = true): Promise<RubricaFolha[]> {

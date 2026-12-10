@@ -34,7 +34,7 @@ import { AtualizarRubricaFolhaUseCase } from '../aplicacao/casos-de-uso/atualiza
 import { BuscarConfiguracaoFolhaUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-folha.usecase';
 import { BuscarConfiguracaoLancamentosFolhaUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-folha.usecase';
 import { CalcularFolhaMensalUseCase } from '../aplicacao/casos-de-uso/calcular-folha-mensal.usecase';
-import { CriarFuncionarioUseCase } from '../aplicacao/casos-de-uso/criar-funcionario.usecase';
+import { CriarFuncionarioComAcessoUseCase, ResultadoCriarFuncionarioComAcesso } from '../aplicacao/casos-de-uso/criar-funcionario-com-acesso.usecase';
 import { CriarRubricaFixaFuncionarioUseCase } from '../aplicacao/casos-de-uso/criar-rubrica-fixa-funcionario.usecase';
 import { CriarRubricaFolhaUseCase } from '../aplicacao/casos-de-uso/criar-rubrica-folha.usecase';
 import { CriarTabelaTributariaAdminUseCase } from '../aplicacao/casos-de-uso/criar-tabela-tributaria-admin.usecase';
@@ -80,7 +80,7 @@ import { SalvarConfiguracaoLancamentosFolhaDto } from './dto/salvar-configuracao
 export class FolhaPagamentoController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
-    private readonly criarFuncionario: CriarFuncionarioUseCase,
+    private readonly criarFuncionarioComAcesso: CriarFuncionarioComAcessoUseCase,
     private readonly listarFuncionarios: ListarFuncionariosUseCase,
     private readonly atualizarFuncionario: AtualizarFuncionarioUseCase,
     private readonly desativarFuncionario: DesativarFuncionarioUseCase,
@@ -125,39 +125,42 @@ export class FolhaPagamentoController {
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
     @Body() dto: CriarFuncionarioDto,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
-  ): Promise<Funcionario> {
+  ): Promise<ResultadoCriarFuncionarioComAcesso> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.criarFuncionario.executar({
-      empresaId,
-      usuarioId: dto.usuarioId ?? null,
-      nome: dto.nome,
-      cpf: dto.cpf,
-      pis: dto.pis ?? null,
-      cargo: dto.cargo ?? null,
-      categoriaEsocial: dto.categoriaEsocial ?? null,
-      salarioBase: dto.salarioBase,
-      qtdeDependentes: dto.qtdeDependentes ?? 0,
-      dataAdmissao: dto.dataAdmissao,
-      criadoPor: usuarioAtual.id,
-      cargaHorariaSemanal: dto.cargaHorariaSemanal ?? null,
-      tipoEscala: dto.tipoEscala ?? null,
-      diasFolgaFixos: dto.diasFolgaFixos ?? null,
-      cbo: dto.cbo ?? null,
-      grauInstrucao: dto.grauInstrucao ?? null,
-      nacionalidade: dto.nacionalidade ?? null,
-      racaCor: dto.racaCor ?? null,
-      ctpsNumero: dto.ctpsNumero ?? null,
-      ctpsSerie: dto.ctpsSerie ?? null,
-      ctpsUf: dto.ctpsUf ?? null,
-      tipoAdmissao: dto.tipoAdmissao ?? null,
-      enderecoCep: dto.enderecoCep ?? null,
-      enderecoLogradouro: dto.enderecoLogradouro ?? null,
-      enderecoNumero: dto.enderecoNumero ?? null,
-      enderecoComplemento: dto.enderecoComplemento ?? null,
-      enderecoBairro: dto.enderecoBairro ?? null,
-      enderecoMunicipioCodigoIbge: dto.enderecoMunicipioCodigoIbge ?? null,
-      enderecoUf: dto.enderecoUf ?? null,
+    return this.criarFuncionarioComAcesso.executar({
+      dadosFuncionario: {
+        empresaId,
+        usuarioId: dto.usuarioId ?? null,
+        nome: dto.nome,
+        cpf: dto.cpf,
+        pis: dto.pis ?? null,
+        cargo: dto.cargo ?? null,
+        categoriaEsocial: dto.categoriaEsocial ?? null,
+        salarioBase: dto.salarioBase,
+        qtdeDependentes: dto.qtdeDependentes ?? 0,
+        dataAdmissao: dto.dataAdmissao,
+        criadoPor: usuarioAtual.id,
+        cargaHorariaSemanal: dto.cargaHorariaSemanal ?? null,
+        tipoEscala: dto.tipoEscala ?? null,
+        diasFolgaFixos: dto.diasFolgaFixos ?? null,
+        cbo: dto.cbo ?? null,
+        grauInstrucao: dto.grauInstrucao ?? null,
+        nacionalidade: dto.nacionalidade ?? null,
+        racaCor: dto.racaCor ?? null,
+        ctpsNumero: dto.ctpsNumero ?? null,
+        ctpsSerie: dto.ctpsSerie ?? null,
+        ctpsUf: dto.ctpsUf ?? null,
+        tipoAdmissao: dto.tipoAdmissao ?? null,
+        enderecoCep: dto.enderecoCep ?? null,
+        enderecoLogradouro: dto.enderecoLogradouro ?? null,
+        enderecoNumero: dto.enderecoNumero ?? null,
+        enderecoComplemento: dto.enderecoComplemento ?? null,
+        enderecoBairro: dto.enderecoBairro ?? null,
+        enderecoMunicipioCodigoIbge: dto.enderecoMunicipioCodigoIbge ?? null,
+        enderecoUf: dto.enderecoUf ?? null,
+      },
+      acesso: dto.acessoEmail && dto.acessoPapel ? { email: dto.acessoEmail, papel: dto.acessoPapel } : null,
     });
   }
 

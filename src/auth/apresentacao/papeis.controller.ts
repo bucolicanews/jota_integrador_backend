@@ -13,7 +13,9 @@ import { UsuarioAutenticado } from './tipos/requisicao-autenticada';
 
 /**
  * CRUD de papéis customizados (/admin/papeis no frontend). SUPER_ADMIN gerencia papel
- * GLOBAL (visível/usável por qualquer contador/empresa); CONTADOR_DONO gerencia papel
+ * GLOBAL (visível/usável por qualquer contador/empresa) por padrão, ou PRIVADO de uma
+ * empresa específica "agindo em nome dela" (via `empresaId` na query/body, sem posse a
+ * confirmar); CONTADOR_DONO gerencia papel
  * PRIVADO da própria carteira (escopo contador) -- e, opcionalmente, papel PRIVADO de uma
  * empresa-cliente da própria carteira (escopo empresa, "em nome dela", via `empresaId` na
  * query/body); EMPRESARIO_DONO gerencia papel PRIVADO da própria empresa (escopo empresa).
@@ -51,7 +53,13 @@ export class PapeisController {
     if (usuarioAtual.papel === Papel.EMPRESARIO_DONO) {
       return { contadorId: null, empresaId: usuarioAtual.empresaId };
     }
-    return { contadorId: null, empresaId: null }; // SUPER_ADMIN -- só global
+    // SUPER_ADMIN: sem posse pra confirmar (autoridade total), mas "agindo em nome de
+    // uma empresa" (empresaIdConsulta) troca pro filtro daquela empresa -- mesmo
+    // princípio do ramo CONTADOR_DONO acima, só sem o `exigirEmpresaDaCarteira`.
+    if (empresaIdConsulta) {
+      return { contadorId: null, empresaId: empresaIdConsulta };
+    }
+    return { contadorId: null, empresaId: null }; // global
   }
 
   /** Catálogo de papéis (globais + os privados do dono, ou da empresa-cliente informada) -- alimenta a tabela de /admin/papeis e o select de "Papel" na criação de usuário. */
@@ -99,6 +107,13 @@ export class PapeisController {
     } else if (usuarioAtual.papel === Papel.EMPRESARIO_DONO) {
       escopo = 'empresa';
       empresaId = usuarioAtual.empresaId;
+    } else if (dto.empresaId) {
+      // SUPER_ADMIN "agindo em nome de" uma empresa (mesmo contexto do GET listar acima)
+      // -- sem posse pra confirmar, autoridade total. Faltava esse ramo: o papel criado
+      // aqui ficava escopo='empresa' com empresaId sempre null (órfão/global de verdade),
+      // nunca aparecia pra ninguém daquela empresa depois.
+      escopo = 'empresa';
+      empresaId = dto.empresaId;
     } else {
       if (!dto.escopo) {
         throw new BadRequestException('escopo é obrigatório pra papel global');

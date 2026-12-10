@@ -112,14 +112,14 @@ export class FolhaPagamentoRepositorioSupabase implements FolhaPagamentoReposito
       .single();
 
     if (error || !data) throw new InternalServerErrorException(`Falha ao salvar folha de pagamento: ${error?.message}`);
-    return mapear(data as LinhaFolhaPagamento);
+    return mapear(data);
   }
 
   async buscarPorId(id: string, empresaId: string): Promise<FolhaPagamento | null> {
     const { data, error } = await this.supabase.admin.from('folha_pagamento').select(COLUNAS).eq('id', id).eq('empresa_id', empresaId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar folha de pagamento: ${error.message}`);
-    return data ? mapear(data as LinhaFolhaPagamento) : null;
+    return data ? mapear(data) : null;
   }
 
   async buscarPorFuncionarioCompetencia(funcionarioId: string, competencia: string): Promise<FolhaPagamento | null> {
@@ -131,7 +131,7 @@ export class FolhaPagamentoRepositorioSupabase implements FolhaPagamentoReposito
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar folha de pagamento: ${error.message}`);
-    return data ? mapear(data as LinhaFolhaPagamento) : null;
+    return data ? mapear(data) : null;
   }
 
   async listarPorEmpresaCompetencia(empresaId: string, competencia: string): Promise<FolhaPagamento[]> {
@@ -180,13 +180,23 @@ export class FolhaPagamentoRepositorioSupabase implements FolhaPagamentoReposito
   }
 
   async listarItens(folhaPagamentoId: string): Promise<ItemFolhaPagamento[]> {
+    interface LinhaItemFolhaPagamento {
+      id: string;
+      folha_pagamento_id: string;
+      rubrica_id: string;
+      nome_rubrica: string;
+      tipo: 'provento' | 'desconto';
+      valor: number;
+      conta_pagar_id: string | null;
+    }
+
     const { data, error } = await this.supabase.admin
       .from('folha_pagamento_itens')
       .select('id, folha_pagamento_id, rubrica_id, nome_rubrica, tipo, valor, conta_pagar_id')
       .eq('folha_pagamento_id', folhaPagamentoId);
 
     if (error) throw new InternalServerErrorException(`Falha ao listar itens da folha: ${error.message}`);
-    return (data ?? []).map((linha) => ({
+    return ((data ?? []) as LinhaItemFolhaPagamento[]).map((linha) => ({
       id: linha.id,
       folhaPagamentoId: linha.folha_pagamento_id,
       rubricaId: linha.rubrica_id,

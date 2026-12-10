@@ -27,7 +27,7 @@ export class CriarPapelDto {
   @IsUUID('all', { each: true })
   permissaoIds?: string[];
 
-  /** Só CONTADOR_DONO usa -- "criar este papel em nome desta empresa-cliente" (escopo empresa, posse confirmada no controller). Ignorado pra quem mais chamar. */
+  /** CONTADOR_DONO ("criar em nome desta empresa-cliente", posse confirmada) ou SUPER_ADMIN ("agindo em nome de" uma empresa, sem posse a confirmar). Ignorado pra EMPRESARIO_DONO (escopo já é sempre a própria empresa). */
   @IsOptional()
   @IsUUID()
   empresaId?: string;

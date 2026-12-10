@@ -33,6 +33,23 @@ function mapearFaixa(linha: LinhaFaixa): FaixaTributaria {
   return { ordem: linha.ordem, valorDe: linha.valor_de, valorAte: linha.valor_ate, aliquotaPercentual: linha.aliquota_percentual, parcelaDeduzir: linha.parcela_deduzir };
 }
 
+function idDaTabela(linha: LinhaTabela): string {
+  return linha.id;
+}
+
+function mapearTabela(linha: LinhaTabela, faixas: FaixaTributaria[]): TabelaTributariaAdmin {
+  return {
+    id: linha.id,
+    empresaId: linha.empresa_id,
+    tipo: linha.tipo,
+    vigenciaInicio: linha.vigencia_inicio,
+    vigenciaFim: linha.vigencia_fim,
+    descricao: linha.descricao,
+    parametros: linha.parametros ?? {},
+    faixas,
+  };
+}
+
 @Injectable()
 export class TabelasTributariasAdminRepositorioSupabase implements TabelasTributariasAdminRepositorioPort {
   constructor(private readonly supabase: SupabaseService) {}
@@ -54,16 +71,10 @@ export class TabelasTributariasAdminRepositorioSupabase implements TabelasTribut
     const { data: faixas, error: erroFaixas } = await this.supabase.admin.from('tabelas_tributarias_faixas').select(`tabela_id, ${COLUNAS_FAIXA}`).in('tabela_id', ids).order('ordem');
     if (erroFaixas) throw new InternalServerErrorException(`Falha ao listar faixas das tabelas tributárias: ${erroFaixas.message}`);
 
-    return (tabelas as LinhaTabela[]).map((tabela) => ({
-      id: tabela.id,
-      empresaId: tabela.empresa_id,
-      tipo: tabela.tipo,
-      vigenciaInicio: tabela.vigencia_inicio,
-      vigenciaFim: tabela.vigencia_fim,
-      descricao: tabela.descricao,
-      parametros: tabela.parametros ?? {},
-      faixas: ((faixas ?? []) as (LinhaFaixa & { tabela_id: string })[]).filter((f) => f.tabela_id === tabela.id).map(mapearFaixa),
-    }));
+    const faixasPorTabela = (faixas ?? []) as (LinhaFaixa & { tabela_id: string })[];
+    return (tabelas as LinhaTabela[]).map((tabela) =>
+      mapearTabela(tabela, faixasPorTabela.filter((f) => f.tabela_id === tabela.id).map(mapearFaixa)),
+    );
   }
 
   async criar(dados: DadosNovaTabelaTributaria): Promise<TabelaTributariaAdmin> {
@@ -84,7 +95,7 @@ export class TabelasTributariasAdminRepositorioSupabase implements TabelasTribut
     let faixasSalvas: FaixaTributaria[] = [];
     if (dados.faixas.length > 0) {
       const linhas = dados.faixas.map((faixa) => ({
-        tabela_id: (tabela as LinhaTabela).id,
+        tabela_id: idDaTabela(tabela),
         ordem: faixa.ordem,
         valor_de: faixa.valorDe,
         valor_ate: faixa.valorAte,
@@ -96,17 +107,7 @@ export class TabelasTributariasAdminRepositorioSupabase implements TabelasTribut
       faixasSalvas = (faixas as LinhaFaixa[]).map(mapearFaixa);
     }
 
-    const tabelaLinha = tabela as LinhaTabela;
-    return {
-      id: tabelaLinha.id,
-      empresaId: tabelaLinha.empresa_id,
-      tipo: tabelaLinha.tipo,
-      vigenciaInicio: tabelaLinha.vigencia_inicio,
-      vigenciaFim: tabelaLinha.vigencia_fim,
-      descricao: tabelaLinha.descricao,
-      parametros: tabelaLinha.parametros ?? {},
-      faixas: faixasSalvas,
-    };
+    return mapearTabela(tabela, faixasSalvas);
   }
 
   async encerrarVigencia(id: string, vigenciaFim: string): Promise<void> {

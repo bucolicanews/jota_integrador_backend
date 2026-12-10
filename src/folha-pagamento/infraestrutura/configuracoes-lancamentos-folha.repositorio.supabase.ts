@@ -6,8 +6,38 @@ import {
   DadosSalvarConfiguracaoLancamentosFolha,
 } from '../aplicacao/portas/configuracoes-lancamentos-folha-repositorio.port';
 
+interface LinhaConfiguracaoLancamentosFolha {
+  empresa_id: string;
+  conta_despesa_salario_id: string;
+  conta_passivo_salario_a_pagar_id: string;
+  conta_despesa_inss_id: string;
+  conta_passivo_inss_id: string;
+  conta_despesa_irrf_id: string | null;
+  conta_passivo_irrf_id: string | null;
+  conta_despesa_fgts_id: string | null;
+  conta_passivo_fgts_id: string | null;
+  conta_despesa_inss_patronal_id: string | null;
+  conta_passivo_inss_patronal_id: string | null;
+}
+
 const COLUNAS =
   'empresa_id, conta_despesa_salario_id, conta_passivo_salario_a_pagar_id, conta_despesa_inss_id, conta_passivo_inss_id, conta_despesa_irrf_id, conta_passivo_irrf_id, conta_despesa_fgts_id, conta_passivo_fgts_id, conta_despesa_inss_patronal_id, conta_passivo_inss_patronal_id';
+
+function mapear(linha: LinhaConfiguracaoLancamentosFolha): ConfiguracaoLancamentosFolha {
+  return {
+    empresaId: linha.empresa_id,
+    contaDespesaSalarioId: linha.conta_despesa_salario_id,
+    contaPassivoSalarioAPagarId: linha.conta_passivo_salario_a_pagar_id,
+    contaDespesaInssId: linha.conta_despesa_inss_id,
+    contaPassivoInssId: linha.conta_passivo_inss_id,
+    contaDespesaIrrfId: linha.conta_despesa_irrf_id,
+    contaPassivoIrrfId: linha.conta_passivo_irrf_id,
+    contaDespesaFgtsId: linha.conta_despesa_fgts_id,
+    contaPassivoFgtsId: linha.conta_passivo_fgts_id,
+    contaDespesaInssPatronalId: linha.conta_despesa_inss_patronal_id,
+    contaPassivoInssPatronalId: linha.conta_passivo_inss_patronal_id,
+  };
+}
 
 @Injectable()
 export class ConfiguracoesLancamentosFolhaRepositorioSupabase implements ConfiguracoesLancamentosFolhaRepositorioPort {
@@ -17,20 +47,7 @@ export class ConfiguracoesLancamentosFolhaRepositorioSupabase implements Configu
     const { data, error } = await this.supabase.admin.from('configuracoes_lancamentos_folha').select(COLUNAS).eq('empresa_id', empresaId).maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar configuração de lançamentos da folha: ${error.message}`);
-    if (!data) return null;
-    return {
-      empresaId: data.empresa_id,
-      contaDespesaSalarioId: data.conta_despesa_salario_id,
-      contaPassivoSalarioAPagarId: data.conta_passivo_salario_a_pagar_id,
-      contaDespesaInssId: data.conta_despesa_inss_id,
-      contaPassivoInssId: data.conta_passivo_inss_id,
-      contaDespesaIrrfId: data.conta_despesa_irrf_id,
-      contaPassivoIrrfId: data.conta_passivo_irrf_id,
-      contaDespesaFgtsId: data.conta_despesa_fgts_id,
-      contaPassivoFgtsId: data.conta_passivo_fgts_id,
-      contaDespesaInssPatronalId: data.conta_despesa_inss_patronal_id,
-      contaPassivoInssPatronalId: data.conta_passivo_inss_patronal_id,
-    };
+    return data ? mapear(data) : null;
   }
 
   async salvar(dados: DadosSalvarConfiguracaoLancamentosFolha): Promise<void> {

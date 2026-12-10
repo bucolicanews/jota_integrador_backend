@@ -48,7 +48,7 @@ export class FuncionarioRubricasFixasRepositorioSupabase implements FuncionarioR
       .single();
 
     if (error || !data) throw new InternalServerErrorException(`Falha ao cadastrar rubrica fixa do funcionário: ${error?.message}`);
-    return mapear(data as LinhaFuncionarioRubricaFixa);
+    return mapear(data);
   }
 
   async buscarPorId(id: string, funcionarioId: string): Promise<FuncionarioRubricaFixa | null> {
@@ -60,7 +60,7 @@ export class FuncionarioRubricasFixasRepositorioSupabase implements FuncionarioR
       .maybeSingle();
 
     if (error) throw new InternalServerErrorException(`Falha ao buscar rubrica fixa do funcionário: ${error.message}`);
-    return data ? mapear(data as LinhaFuncionarioRubricaFixa) : null;
+    return data ? mapear(data) : null;
   }
 
   async listarPorFuncionario(funcionarioId: string, somenteAtivas = true): Promise<FuncionarioRubricaFixa[]> {
