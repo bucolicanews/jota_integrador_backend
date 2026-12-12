@@ -2,12 +2,14 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { StatusContrato } from '../dominio/contrato';
 import {
+  BlocoContrato,
   ConfiguracaoContratos,
   ContratoAditivo,
   ContratoGerado,
   ContratoTag,
   ContratosRepositorioPort,
   DadosAtualizarContrato,
+  DadosBlocoContrato,
   DadosCobrancaInterna,
   DadosConfiguracaoContratos,
   DadosContratoTag,
@@ -18,12 +20,31 @@ import {
   ModeloContrato,
 } from '../aplicacao/portas/contratos-repositorio.port';
 
+interface LinhaBloco {
+  id: string;
+  empresa_id: string;
+  titulo: string;
+  conteudo: string;
+  tipo_bloco: string | null;
+  criado_em: string;
+}
+
+const COLUNAS_BLOCO = 'id, empresa_id, titulo, conteudo, tipo_bloco, criado_em';
+
 interface LinhaModelo {
   id: string;
   empresa_id: string;
   titulo: string;
   conteudo_template: string;
   tipo_conteudo: 'html' | 'texto';
+  marca_dagua_ref: string | null;
+  cabecalho_modo: 'estruturado' | 'texto_livre';
+  cabecalho_titulo: string | null;
+  cabecalho_texto_livre: string | null;
+  rodape_modo: 'estruturado' | 'texto_livre';
+  rodape_endereco: string | null;
+  rodape_telefone: string | null;
+  rodape_texto_livre: string | null;
   criado_em: string;
   atualizado_em: string;
 }
@@ -78,7 +99,8 @@ interface LinhaAditivo {
   criado_em: string;
 }
 
-const COLUNAS_MODELO = 'id, empresa_id, titulo, conteudo_template, tipo_conteudo, criado_em, atualizado_em';
+const COLUNAS_MODELO =
+  'id, empresa_id, titulo, conteudo_template, tipo_conteudo, marca_dagua_ref, cabecalho_modo, cabecalho_titulo, cabecalho_texto_livre, rodape_modo, rodape_endereco, rodape_telefone, rodape_texto_livre, criado_em, atualizado_em';
 const COLUNAS_TAG = 'id, empresa_id, nome_tag, descricao';
 const COLUNAS_CONFIGURACAO =
   'empresa_id, conta_patrimonial_receber_id, conta_resultado_receita_id, conta_patrimonial_pagar_id, conta_resultado_despesa_id, url_base_assinatura';
@@ -94,7 +116,19 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
   async criarModelo(dados: DadosModeloContrato): Promise<ModeloContrato> {
     const { data, error } = await this.supabase.admin
       .from('modelos_contrato')
-      .insert({ empresa_id: dados.empresaId, titulo: dados.titulo, conteudo_template: dados.conteudoTemplate, tipo_conteudo: dados.tipoConteudo })
+      .insert({
+        empresa_id: dados.empresaId,
+        titulo: dados.titulo,
+        conteudo_template: dados.conteudoTemplate,
+        tipo_conteudo: dados.tipoConteudo,
+        cabecalho_modo: dados.cabecalhoModo ?? 'estruturado',
+        cabecalho_titulo: dados.cabecalhoTitulo ?? null,
+        cabecalho_texto_livre: dados.cabecalhoTextoLivre ?? null,
+        rodape_modo: dados.rodapeModo ?? 'estruturado',
+        rodape_endereco: dados.rodapeEndereco ?? null,
+        rodape_telefone: dados.rodapeTelefone ?? null,
+        rodape_texto_livre: dados.rodapeTextoLivre ?? null,
+      })
       .select(COLUNAS_MODELO)
       .single();
     if (error) throw new InternalServerErrorException(`Falha ao criar modelo de contrato: ${error.message}`);
@@ -122,14 +156,63 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     if (dados.titulo !== undefined) campos.titulo = dados.titulo;
     if (dados.conteudoTemplate !== undefined) campos.conteudo_template = dados.conteudoTemplate;
     if (dados.tipoConteudo !== undefined) campos.tipo_conteudo = dados.tipoConteudo;
+    if (dados.cabecalhoModo !== undefined) campos.cabecalho_modo = dados.cabecalhoModo;
+    if (dados.cabecalhoTitulo !== undefined) campos.cabecalho_titulo = dados.cabecalhoTitulo;
+    if (dados.cabecalhoTextoLivre !== undefined) campos.cabecalho_texto_livre = dados.cabecalhoTextoLivre;
+    if (dados.rodapeModo !== undefined) campos.rodape_modo = dados.rodapeModo;
+    if (dados.rodapeEndereco !== undefined) campos.rodape_endereco = dados.rodapeEndereco;
+    if (dados.rodapeTelefone !== undefined) campos.rodape_telefone = dados.rodapeTelefone;
+    if (dados.rodapeTextoLivre !== undefined) campos.rodape_texto_livre = dados.rodapeTextoLivre;
 
     const { error } = await this.supabase.admin.from('modelos_contrato').update(campos).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao atualizar modelo de contrato: ${error.message}`);
   }
 
+  async atualizarMarcaDaguaRef(id: string, ref: string | null): Promise<void> {
+    const { error } = await this.supabase.admin.from('modelos_contrato').update({ marca_dagua_ref: ref }).eq('id', id);
+    if (error) throw new InternalServerErrorException(`Falha ao atualizar marca d'água do modelo: ${error.message}`);
+  }
+
   async excluirModelo(id: string): Promise<void> {
     const { error } = await this.supabase.admin.from('modelos_contrato').delete().eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao excluir modelo de contrato: ${error.message}`);
+  }
+
+  async criarBloco(dados: DadosBlocoContrato): Promise<BlocoContrato> {
+    const { data, error } = await this.supabase.admin
+      .from('blocos_contrato')
+      .insert({ empresa_id: dados.empresaId, titulo: dados.titulo, conteudo: dados.conteudo, tipo_bloco: dados.tipoBloco ?? null })
+      .select(COLUNAS_BLOCO)
+      .single();
+    if (error) throw new InternalServerErrorException(`Falha ao criar bloco de contrato: ${error.message}`);
+    return this.mapearBloco(data as LinhaBloco);
+  }
+
+  async listarBlocosPorEmpresa(empresaId: string): Promise<BlocoContrato[]> {
+    const { data, error } = await this.supabase.admin.from('blocos_contrato').select(COLUNAS_BLOCO).eq('empresa_id', empresaId).order('titulo');
+    if (error) throw new InternalServerErrorException(`Falha ao listar blocos de contrato: ${error.message}`);
+    return (data as LinhaBloco[]).map((linha) => this.mapearBloco(linha));
+  }
+
+  async obterBlocoPorId(id: string): Promise<BlocoContrato | null> {
+    const { data, error } = await this.supabase.admin.from('blocos_contrato').select(COLUNAS_BLOCO).eq('id', id).maybeSingle();
+    if (error) throw new InternalServerErrorException(`Falha ao buscar bloco de contrato: ${error.message}`);
+    return data ? this.mapearBloco(data as LinhaBloco) : null;
+  }
+
+  async atualizarBloco(id: string, dados: Partial<DadosBlocoContrato>): Promise<void> {
+    const campos: Record<string, unknown> = {};
+    if (dados.titulo !== undefined) campos.titulo = dados.titulo;
+    if (dados.conteudo !== undefined) campos.conteudo = dados.conteudo;
+    if (dados.tipoBloco !== undefined) campos.tipo_bloco = dados.tipoBloco;
+
+    const { error } = await this.supabase.admin.from('blocos_contrato').update(campos).eq('id', id);
+    if (error) throw new InternalServerErrorException(`Falha ao atualizar bloco de contrato: ${error.message}`);
+  }
+
+  async excluirBloco(id: string): Promise<void> {
+    const { error } = await this.supabase.admin.from('blocos_contrato').delete().eq('id', id);
+    if (error) throw new InternalServerErrorException(`Falha ao excluir bloco de contrato: ${error.message}`);
   }
 
   async criarTag(dados: DadosContratoTag): Promise<ContratoTag> {
@@ -292,6 +375,10 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     return (data as LinhaAditivo[]).map((linha) => this.mapearAditivo(linha));
   }
 
+  private mapearBloco(linha: LinhaBloco): BlocoContrato {
+    return { id: linha.id, empresaId: linha.empresa_id, titulo: linha.titulo, conteudo: linha.conteudo, tipoBloco: linha.tipo_bloco, criadoEm: linha.criado_em };
+  }
+
   private mapearModelo(linha: LinhaModelo): ModeloContrato {
     return {
       id: linha.id,
@@ -299,6 +386,16 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
       titulo: linha.titulo,
       conteudoTemplate: linha.conteudo_template,
       tipoConteudo: linha.tipo_conteudo,
+      // Ref cru do storage -- o usecase resolve pra signed URL antes de devolver pro
+      // controller, mesmo truque de ObterPerfilUseCase.avatarUrl (nunca o ref vaza daqui).
+      marcaDaguaUrl: linha.marca_dagua_ref,
+      cabecalhoModo: linha.cabecalho_modo,
+      cabecalhoTitulo: linha.cabecalho_titulo,
+      cabecalhoTextoLivre: linha.cabecalho_texto_livre,
+      rodapeModo: linha.rodape_modo,
+      rodapeEndereco: linha.rodape_endereco,
+      rodapeTelefone: linha.rodape_telefone,
+      rodapeTextoLivre: linha.rodape_texto_livre,
       criadoEm: linha.criado_em,
       atualizadoEm: linha.atualizado_em,
     };

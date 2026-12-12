@@ -12,6 +12,8 @@ export interface DadosPreVisualizarContrato {
   valoresTagsManuais: Record<string, string>;
   valorTotal: number | null;
   quantidadeParcelas: number | null;
+  modo?: 'unico' | 'parcelar' | 'repetir' | null;
+  primeiroVencimento?: string | null;
 }
 
 export interface ResultadoPreVisualizarContrato {
@@ -47,7 +49,7 @@ export class PreVisualizarContratoUseCase {
     const tagsAutomaticas = resolverTagsAutomaticas(
       cliente,
       { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
-      { valorTotal: dados.valorTotal, quantidadeParcelas: dados.quantidadeParcelas },
+      { valorTotal: dados.valorTotal, quantidadeParcelas: dados.quantidadeParcelas, modo: dados.modo ?? null, primeiroVencimento: dados.primeiroVencimento ?? null },
     );
 
     // Tag automática sempre vence uma manual de mesmo nome -- ver comentário em resolverTagsAutomaticas.

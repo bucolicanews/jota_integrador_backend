@@ -49,6 +49,8 @@ export const TAGS_SISTEMA = [
   'EMPRESA_CNPJ',
   'VALOR_TOTAL',
   'QUANTIDADE_PARCELAS',
+  'VALOR_PARCELA',
+  'PRIMEIRO_VENCIMENTO',
   'DATA_HOJE',
 ] as const;
 
@@ -72,10 +74,16 @@ export interface DadosEmpresaParaTags {
 export interface DadosFinanceirosParaTags {
   valorTotal: number | null;
   quantidadeParcelas: number | null;
+  // 'parcelar' divide valorTotal pela quantidade (cada parcela é uma fração) -- 'unico' e
+  // 'repetir' repetem o valor cheio em cada parcela (ver gerarParcelas, contas-a-receber/
+  // dominio/conta-receber.ts). Sem o modo não dá pra saber qual VALOR_PARCELA é o certo.
+  modo?: 'unico' | 'parcelar' | 'repetir' | 'explicito' | null;
+  primeiroVencimento?: string | null; // AAAA-MM-DD
 }
 
 const fmtMoeda = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
 const fmtDataHoje = () => new Date().toLocaleDateString('pt-BR');
+const fmtDataIso = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString('pt-BR');
 
 /** Resolve as TAGS_SISTEMA a partir de cliente/empresa/dados financeiros -- valor manual (valoresTagsManuais) nunca sobrescreve tag de sistema, evita que o usuário "falsifique" CLIENTE_NOME digitando outra coisa no mesmo nome de tag. */
 export function resolverTagsAutomaticas(cliente: DadosClienteParaTags, empresa: DadosEmpresaParaTags, financeiro: DadosFinanceirosParaTags): Record<string, string> {
@@ -91,6 +99,16 @@ export function resolverTagsAutomaticas(cliente: DadosClienteParaTags, empresa: 
     EMPRESA_CNPJ: empresa.cnpj,
     VALOR_TOTAL: financeiro.valorTotal != null ? fmtMoeda(financeiro.valorTotal) : '',
     QUANTIDADE_PARCELAS: financeiro.quantidadeParcelas != null ? String(financeiro.quantidadeParcelas) : '',
+    VALOR_PARCELA: calcularValorParcela(financeiro) != null ? fmtMoeda(calcularValorParcela(financeiro)!) : '',
+    PRIMEIRO_VENCIMENTO: financeiro.primeiroVencimento ? fmtDataIso(financeiro.primeiroVencimento) : '',
     DATA_HOJE: fmtDataHoje(),
   };
+}
+
+function calcularValorParcela(financeiro: DadosFinanceirosParaTags): number | null {
+  if (financeiro.valorTotal == null) return null;
+  if (financeiro.modo === 'parcelar' && financeiro.quantidadeParcelas) {
+    return Math.floor((financeiro.valorTotal / financeiro.quantidadeParcelas) * 100) / 100;
+  }
+  return financeiro.valorTotal; // 'unico'/'repetir' -- cada parcela já é o valor cheio
 }

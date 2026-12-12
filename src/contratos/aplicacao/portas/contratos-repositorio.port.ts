@@ -1,11 +1,26 @@
 import { StatusContrato } from '../../dominio/contrato';
 
+export type ModoCabecalhoRodapeModelo = 'estruturado' | 'texto_livre';
+
 export interface ModeloContrato {
   id: string;
   empresaId: string;
   titulo: string;
   conteudoTemplate: string;
   tipoConteudo: 'html' | 'texto';
+  /** Signed URL (resolvida pelo usecase, nunca o ref cru) -- null quando o modelo não tem marca d'água configurada. */
+  marcaDaguaUrl: string | null;
+  cabecalhoModo: ModoCabecalhoRodapeModelo;
+  /** Só usado quando cabecalhoModo='estruturado' -- razão social/CNPJ vêm da empresa em tempo de impressão, não daqui. */
+  cabecalhoTitulo: string | null;
+  /** Só usado quando cabecalhoModo='texto_livre'. */
+  cabecalhoTextoLivre: string | null;
+  rodapeModo: ModoCabecalhoRodapeModelo;
+  /** Só usados quando rodapeModo='estruturado' -- sem fonte própria em `empresas`, por isso livres aqui. */
+  rodapeEndereco: string | null;
+  rodapeTelefone: string | null;
+  /** Só usado quando rodapeModo='texto_livre'. */
+  rodapeTextoLivre: string | null;
   criadoEm: string;
   atualizadoEm: string;
 }
@@ -15,6 +30,13 @@ export interface DadosModeloContrato {
   titulo: string;
   conteudoTemplate: string;
   tipoConteudo: 'html' | 'texto';
+  cabecalhoModo?: ModoCabecalhoRodapeModelo;
+  cabecalhoTitulo?: string | null;
+  cabecalhoTextoLivre?: string | null;
+  rodapeModo?: ModoCabecalhoRodapeModelo;
+  rodapeEndereco?: string | null;
+  rodapeTelefone?: string | null;
+  rodapeTextoLivre?: string | null;
 }
 
 export interface ContratoTag {
@@ -137,12 +159,39 @@ export interface FiltroContratos {
   status?: StatusContrato;
 }
 
+/** Cláusula reutilizável pra composição de modelo de contrato -- mesmo conceito de
+ * BlocoSocietario (documentos-societarios), tabela própria (blocos_contrato), sem FK
+ * de ninguém apontando pra aqui (delete real permitido). */
+export interface BlocoContrato {
+  id: string;
+  empresaId: string;
+  titulo: string;
+  conteudo: string;
+  tipoBloco: string | null;
+  criadoEm: string;
+}
+
+export interface DadosBlocoContrato {
+  empresaId: string;
+  titulo: string;
+  conteudo: string;
+  tipoBloco?: string | null;
+}
+
 export interface ContratosRepositorioPort {
   criarModelo(dados: DadosModeloContrato): Promise<ModeloContrato>;
   listarModelosPorEmpresa(empresaId: string): Promise<ModeloContrato[]>;
   obterModeloPorId(id: string): Promise<ModeloContrato | null>;
   atualizarModelo(id: string, dados: Partial<DadosModeloContrato>): Promise<void>;
+  /** Fora de `atualizarModelo` de propósito -- ref de storage nunca é um campo "igual aos outros" (mesmo padrão de UsuariosRepositorioPort.atualizarAvatarRef). */
+  atualizarMarcaDaguaRef(id: string, ref: string | null): Promise<void>;
   excluirModelo(id: string): Promise<void>;
+
+  criarBloco(dados: DadosBlocoContrato): Promise<BlocoContrato>;
+  listarBlocosPorEmpresa(empresaId: string): Promise<BlocoContrato[]>;
+  obterBlocoPorId(id: string): Promise<BlocoContrato | null>;
+  atualizarBloco(id: string, dados: Partial<DadosBlocoContrato>): Promise<void>;
+  excluirBloco(id: string): Promise<void>;
 
   criarTag(dados: DadosContratoTag): Promise<ContratoTag>;
   listarTagsPorEmpresa(empresaId: string): Promise<ContratoTag[]>;

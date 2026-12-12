@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsObject, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsIn, IsInt, IsISO8601, IsNumber, IsObject, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
 
 export class PreVisualizarContratoDto {
   @IsUUID()
@@ -19,4 +19,12 @@ export class PreVisualizarContratoDto {
   @IsInt()
   @Min(1)
   quantidadeParcelas?: number;
+
+  @IsOptional()
+  @IsIn(['unico', 'parcelar', 'repetir'])
+  modo?: 'unico' | 'parcelar' | 'repetir';
+
+  @IsOptional()
+  @IsISO8601()
+  primeiroVencimento?: string;
 }

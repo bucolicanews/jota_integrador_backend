@@ -86,7 +86,12 @@ export class CriarContratoUseCase {
       const tagsAutomaticas = resolverTagsAutomaticas(
         cliente,
         { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
-        { valorTotal: dados.valorTotal, quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null },
+        {
+          valorTotal: dados.valorTotal,
+          quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,
+          modo: dados.parcelamento?.modo ?? null,
+          primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
+        },
       );
       valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas };
     } else {
@@ -98,7 +103,12 @@ export class CriarContratoUseCase {
       const tagsAutomaticas = resolverTagsAutomaticas(
         { nome: empresaContraparte.razaoSocial, razaoSocial: empresaContraparte.razaoSocial, documento: empresaContraparte.cnpj, email: null, telefone: null, endereco: null },
         { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
-        { valorTotal: dados.valorTotal, quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null },
+        {
+          valorTotal: dados.valorTotal,
+          quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,
+          modo: dados.parcelamento?.modo ?? null,
+          primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
+        },
       );
       valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas };
     }

@@ -5,14 +5,19 @@ import { EmpresasModule } from '../empresas/empresas.module';
 import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
 import { AssinarContratoPublicoUseCase } from './aplicacao/casos-de-uso/assinar-contrato-publico.usecase';
+import { AtualizarBlocoContratoUseCase } from './aplicacao/casos-de-uso/atualizar-bloco-contrato.usecase';
 import { AtualizarContratoUseCase } from './aplicacao/casos-de-uso/atualizar-contrato.usecase';
+import { AtualizarMarcaDaguaModeloUseCase } from './aplicacao/casos-de-uso/atualizar-marca-dagua-modelo.usecase';
 import { AtualizarModeloContratoUseCase } from './aplicacao/casos-de-uso/atualizar-modelo-contrato.usecase';
 import { BloquearContratoUseCase } from './aplicacao/casos-de-uso/bloquear-contrato.usecase';
+import { CriarBlocoContratoUseCase } from './aplicacao/casos-de-uso/criar-bloco-contrato.usecase';
 import { CriarContratoUseCase } from './aplicacao/casos-de-uso/criar-contrato.usecase';
 import { CriarModeloContratoUseCase } from './aplicacao/casos-de-uso/criar-modelo-contrato.usecase';
 import { DesbloquearContratoUseCase } from './aplicacao/casos-de-uso/desbloquear-contrato.usecase';
+import { ExcluirBlocoContratoUseCase } from './aplicacao/casos-de-uso/excluir-bloco-contrato.usecase';
 import { ExcluirContratoUseCase } from './aplicacao/casos-de-uso/excluir-contrato.usecase';
 import { ExcluirModeloContratoUseCase } from './aplicacao/casos-de-uso/excluir-modelo-contrato.usecase';
+import { ListarBlocosContratoUseCase } from './aplicacao/casos-de-uso/listar-blocos-contrato.usecase';
 import { GerarLinkAssinaturaUseCase } from './aplicacao/casos-de-uso/gerar-link-assinatura.usecase';
 import { ListarContratosUseCase } from './aplicacao/casos-de-uso/listar-contratos.usecase';
 import { ListarModelosContratoUseCase } from './aplicacao/casos-de-uso/listar-modelos-contrato.usecase';
@@ -31,6 +36,7 @@ import { AssinaturaPublicaController } from './apresentacao/assinatura-publica.c
 import { ContratosController } from './apresentacao/contratos.controller';
 import { ContratosRepositorioSupabase } from './infraestrutura/contratos.repositorio.supabase';
 import { StorageContratosService } from './infraestrutura/storage-contratos.service';
+import { StorageMarcaDaguaService } from './infraestrutura/storage-marca-dagua.service';
 
 @Module({
   imports: [EmpresasModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule],
@@ -38,11 +44,17 @@ import { StorageContratosService } from './infraestrutura/storage-contratos.serv
   providers: [
     { provide: CONTRATOS_REPOSITORIO, useClass: ContratosRepositorioSupabase },
     StorageContratosService,
+    StorageMarcaDaguaService,
     CriarModeloContratoUseCase,
     ListarModelosContratoUseCase,
     ObterModeloContratoUseCase,
     AtualizarModeloContratoUseCase,
+    AtualizarMarcaDaguaModeloUseCase,
     ExcluirModeloContratoUseCase,
+    CriarBlocoContratoUseCase,
+    ListarBlocosContratoUseCase,
+    AtualizarBlocoContratoUseCase,
+    ExcluirBlocoContratoUseCase,
     ObterCatalogoTagsUseCase,
     ObterConfiguracaoContratosUseCase,
     SalvarConfiguracaoContratosUseCase,
