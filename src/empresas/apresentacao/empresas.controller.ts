@@ -20,17 +20,20 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { ehPapelDePlataforma, Papel } from '../../auth/dominio/papel';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { AtualizarCredenciaisEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-credenciais-empresa.usecase';
 import { AtualizarEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-empresa.usecase';
 import { AtualizarModoAcessoSerproUseCase } from '../aplicacao/casos-de-uso/atualizar-modo-acesso-serpro.usecase';
 import { AtualizarModulosLiberadosEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-modulos-liberados-empresa.usecase';
 import { BloquearEmpresaUseCase } from '../aplicacao/casos-de-uso/bloquear-empresa.usecase';
 import { CorrigirCnpjEmpresaUseCase } from '../aplicacao/casos-de-uso/corrigir-cnpj-empresa.usecase';
+import { ObterCredenciaisEmpresaUseCase } from '../aplicacao/casos-de-uso/obter-credenciais-empresa.usecase';
 import { TransferirCarteiraEmpresaUseCase } from '../aplicacao/casos-de-uso/transferir-carteira-empresa.usecase';
 import { DesbloquearEmpresaUseCase } from '../aplicacao/casos-de-uso/desbloquear-empresa.usecase';
 import { ListarEmpresasUseCase } from '../aplicacao/casos-de-uso/listar-empresas.usecase';
 import { ObterEmpresaInternaUseCase } from '../aplicacao/casos-de-uso/obter-empresa-interna.usecase';
 import { ObterEmpresaUseCase } from '../aplicacao/casos-de-uso/obter-empresa.usecase';
-import { Empresa } from '../aplicacao/portas/empresas-repositorio.port';
+import { CredenciaisEmpresa, Empresa } from '../aplicacao/portas/empresas-repositorio.port';
+import { AtualizarCredenciaisEmpresaDto } from './dto/atualizar-credenciais-empresa.dto';
 import { AtualizarEmpresaDto } from './dto/atualizar-empresa.dto';
 import { AtualizarModoAcessoSerproDto } from './dto/atualizar-modo-acesso-serpro.dto';
 import { AtualizarModulosLiberadosEmpresaDto } from './dto/atualizar-modulos-liberados-empresa.dto';
@@ -52,6 +55,8 @@ export class EmpresasController {
     private readonly corrigirCnpjEmpresa: CorrigirCnpjEmpresaUseCase,
     private readonly transferirCarteiraEmpresa: TransferirCarteiraEmpresaUseCase,
     private readonly atualizarModulosLiberados: AtualizarModulosLiberadosEmpresaUseCase,
+    private readonly atualizarCredenciaisEmpresa: AtualizarCredenciaisEmpresaUseCase,
+    private readonly obterCredenciaisEmpresa: ObterCredenciaisEmpresaUseCase,
     private readonly supabase: SupabaseService,
   ) {}
 
@@ -154,6 +159,35 @@ export class EmpresasController {
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<{ ok: true }> {
     await this.transferirCarteiraEmpresa.executar(id, dto.contadorId, usuarioAtual.id);
+    return { ok: true };
+  }
+
+  /**
+   * Senhas de portais externos (prefeitura/SERPRO/Simples/Sisgat) -- decifradas aqui
+   * porque o próprio dono/contador precisa delas em texto claro pra logar fora da
+   * plataforma. Mesma guarda de posse do resto de /empresas (nunca outro contador/empresa).
+   */
+  @Get(':id/credenciais')
+  async credenciais(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<CredenciaisEmpresa> {
+    const empresa = await this.obterEmpresa.executar(id);
+    this.exigirPosse(usuarioAtual, empresa);
+
+    return this.obterCredenciaisEmpresa.executar(id);
+  }
+
+  @Patch(':id/credenciais')
+  async atualizarCredenciais(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AtualizarCredenciaisEmpresaDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.obterEmpresa.executar(id);
+    this.exigirPosse(usuarioAtual, empresa);
+
+    await this.atualizarCredenciaisEmpresa.executar(id, dto, usuarioAtual.id);
     return { ok: true };
   }
 

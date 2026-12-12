@@ -52,6 +52,24 @@ export interface DadosNovaEmpresa {
   modoAcessoSerpro: ModoAcessoSerpro;
 }
 
+/**
+ * Credenciais de acesso a portais externos (prefeitura, SERPRO, Simples, Sisgat) que a
+ * própria empresa/contador usa pra logar manualmente fora da plataforma -- diferente do
+ * certificado digital (cofre dedicado, Modo B, nunca mostrado ao usuário), aqui o usuário
+ * PRECISA ler a senha de volta em texto claro pra usar no portal de terceiros. Cifradas em
+ * repouso (AES-256-GCM, CofreCriptografiaService) -- nunca em texto puro no banco; o
+ * envelope cifrado nunca sai da camada de repositório/usecase pro controller/frontend.
+ */
+export interface CredenciaisEmpresa {
+  senhaCertificado: string | null;
+  senhaGov: string | null;
+  senhaPrefeituraAnanindeua: string | null;
+  senhaPrefeituraBelem: string | null;
+  senhaSerpro: string | null;
+  senhaSimples: string | null;
+  senhaSisgatBombeiro: string | null;
+}
+
 export interface DadosAtualizacaoEmpresa {
   razaoSocial?: string;
   nomeFantasia?: string | null;
@@ -94,6 +112,10 @@ export interface EmpresasRepositorioPort {
     id: string,
     dados: { pagbankAccountId?: string | null; bancoPagbankId?: string | null; contaContabilPagbankId?: string | null },
   ): Promise<void>;
+  /** `dadosCifrados` já vem cifrado (envelope base64 do CofreCriptografiaService) -- repositório só grava, nunca cifra/decifra. */
+  atualizarCredenciaisCifradas(id: string, dadosCifrados: Partial<CredenciaisEmpresa>): Promise<void>;
+  /** Retorna os envelopes cifrados como estão no banco -- decifrar é responsabilidade do usecase, nunca do repositório. */
+  obterCredenciaisCifradas(id: string): Promise<CredenciaisEmpresa | null>;
 }
 
 export const EMPRESAS_REPOSITORIO = Symbol('EMPRESAS_REPOSITORIO');

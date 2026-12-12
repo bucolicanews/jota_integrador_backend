@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { PagbankModule } from '../common/pagbank/pagbank.module';
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
+import { AtualizarCredenciaisEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-credenciais-empresa.usecase';
 import { AtualizarEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-empresa.usecase';
 import { AtualizarModoAcessoSerproUseCase } from './aplicacao/casos-de-uso/atualizar-modo-acesso-serpro.usecase';
 import { AtualizarModulosLiberadosEmpresaUseCase } from './aplicacao/casos-de-uso/atualizar-modulos-liberados-empresa.usecase';
@@ -12,6 +13,7 @@ import { TransferirCarteiraEmpresaUseCase } from './aplicacao/casos-de-uso/trans
 import { DesbloquearEmpresaUseCase } from './aplicacao/casos-de-uso/desbloquear-empresa.usecase';
 import { ListarEmpresasUseCase } from './aplicacao/casos-de-uso/listar-empresas.usecase';
 import { ObterEmpresaInternaUseCase } from './aplicacao/casos-de-uso/obter-empresa-interna.usecase';
+import { ObterCredenciaisEmpresaUseCase } from './aplicacao/casos-de-uso/obter-credenciais-empresa.usecase';
 import { ObterEmpresaUseCase } from './aplicacao/casos-de-uso/obter-empresa.usecase';
 import { EMPRESAS_REPOSITORIO } from './aplicacao/portas/empresas-repositorio.port';
 import { EmpresasController } from './apresentacao/empresas.controller';
@@ -35,6 +37,8 @@ import { EmpresasRepositorioSupabase } from './infraestrutura/empresas.repositor
     DesbloquearEmpresaUseCase,
     CorrigirCnpjEmpresaUseCase,
     TransferirCarteiraEmpresaUseCase,
+    AtualizarCredenciaisEmpresaUseCase,
+    ObterCredenciaisEmpresaUseCase,
   ],
   // Exportado pra AuthModule resolver a checagem de posse ao criar EMPRESARIO_DONO/
   // OPERADOR_EMPRESA pra uma empresa da carteira do contador (limitação v1 documentada

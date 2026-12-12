@@ -2,11 +2,28 @@ import { BadRequestException, ConflictException, Injectable, InternalServerError
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import { ModoAcessoSerpro, RegimeTributario, StatusEmpresa, TipoEmpresa, TipoPessoaEmpresa } from '../dominio/empresa';
 import {
+  CredenciaisEmpresa,
   DadosAtualizacaoEmpresa,
   DadosNovaEmpresa,
   Empresa,
   EmpresasRepositorioPort,
 } from '../aplicacao/portas/empresas-repositorio.port';
+
+// Nunca entra em COLUNAS_SELECT -- o envelope cifrado (mesmo cifrado) não deve viajar
+// junto de toda consulta genérica de empresa, só quando explicitamente pedido via
+// obterCredenciaisCifradas().
+const COLUNAS_CREDENCIAIS =
+  'senha_certificado_cifrada, senha_gov_cifrada, senha_prefeitura_ananindeua_cifrada, senha_prefeitura_belem_cifrada, senha_serpro_cifrada, senha_simples_cifrada, senha_sisgat_bombeiro_cifrada';
+
+interface LinhaCredenciaisCifradas {
+  senha_certificado_cifrada: string | null;
+  senha_gov_cifrada: string | null;
+  senha_prefeitura_ananindeua_cifrada: string | null;
+  senha_prefeitura_belem_cifrada: string | null;
+  senha_serpro_cifrada: string | null;
+  senha_simples_cifrada: string | null;
+  senha_sisgat_bombeiro_cifrada: string | null;
+}
 
 interface LinhaEmpresa {
   id: string;
@@ -359,5 +376,46 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     if (error) {
       throw new InternalServerErrorException(`Falha ao atualizar conta PagBank da empresa: ${error.message}`);
     }
+  }
+
+  async atualizarCredenciaisCifradas(id: string, dadosCifrados: Partial<CredenciaisEmpresa>): Promise<void> {
+    const campos: Record<string, unknown> = {};
+    if (dadosCifrados.senhaCertificado !== undefined) campos.senha_certificado_cifrada = dadosCifrados.senhaCertificado;
+    if (dadosCifrados.senhaGov !== undefined) campos.senha_gov_cifrada = dadosCifrados.senhaGov;
+    if (dadosCifrados.senhaPrefeituraAnanindeua !== undefined)
+      campos.senha_prefeitura_ananindeua_cifrada = dadosCifrados.senhaPrefeituraAnanindeua;
+    if (dadosCifrados.senhaPrefeituraBelem !== undefined) campos.senha_prefeitura_belem_cifrada = dadosCifrados.senhaPrefeituraBelem;
+    if (dadosCifrados.senhaSerpro !== undefined) campos.senha_serpro_cifrada = dadosCifrados.senhaSerpro;
+    if (dadosCifrados.senhaSimples !== undefined) campos.senha_simples_cifrada = dadosCifrados.senhaSimples;
+    if (dadosCifrados.senhaSisgatBombeiro !== undefined) campos.senha_sisgat_bombeiro_cifrada = dadosCifrados.senhaSisgatBombeiro;
+
+    const { error } = await this.supabase.admin.from('empresas').update(campos).eq('id', id);
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao atualizar credenciais da empresa: ${error.message}`);
+    }
+  }
+
+  async obterCredenciaisCifradas(id: string): Promise<CredenciaisEmpresa | null> {
+    const { data, error } = await this.supabase.admin
+      .from('empresas')
+      .select(COLUNAS_CREDENCIAIS)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao buscar credenciais da empresa: ${error.message}`);
+    }
+    if (!data) return null;
+
+    const linha = data as unknown as LinhaCredenciaisCifradas;
+    return {
+      senhaCertificado: linha.senha_certificado_cifrada,
+      senhaGov: linha.senha_gov_cifrada,
+      senhaPrefeituraAnanindeua: linha.senha_prefeitura_ananindeua_cifrada,
+      senhaPrefeituraBelem: linha.senha_prefeitura_belem_cifrada,
+      senhaSerpro: linha.senha_serpro_cifrada,
+      senhaSimples: linha.senha_simples_cifrada,
+      senhaSisgatBombeiro: linha.senha_sisgat_bombeiro_cifrada,
+    };
   }
 }
