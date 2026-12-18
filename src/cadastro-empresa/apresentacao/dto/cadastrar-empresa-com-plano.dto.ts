@@ -3,7 +3,7 @@ import { ModoAcessoSerpro, REGIMES_TRIBUTARIOS, RegimeTributario } from '../../.
 import { ModeloPlanoContas } from '../../../plano-de-contas/dominio/modelos-plano-contas';
 import { CobrancaCadastroEmpresa } from '../../aplicacao/casos-de-uso/cadastrar-empresa-com-plano.usecase';
 
-const MODELOS_PLANO_CONTAS: ModeloPlanoContas[] = ['comercio', 'servico', 'terceiro_setor'];
+const MODELOS_PLANO_CONTAS: ModeloPlanoContas[] = ['comercio', 'servico', 'misto', 'terceiro_setor'];
 
 export class CadastrarEmpresaComPlanoDto {
   // Só usado/aceito quando quem chama é SUPER_ADMIN -- pra qualquer outro papel o
