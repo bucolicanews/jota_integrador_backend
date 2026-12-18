@@ -129,10 +129,12 @@ export class CriarCobrancaHonorarioUseCase {
       webhook_url: webhookUrl,
       splits: {
         method: 'FIXED' as const,
+        // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") --
+        // acontece se a comissão configurada for 0%.
         receivers: [
           { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
           { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
-        ],
+        ].filter((receiver) => receiver.amount.value > 0),
       },
     };
 

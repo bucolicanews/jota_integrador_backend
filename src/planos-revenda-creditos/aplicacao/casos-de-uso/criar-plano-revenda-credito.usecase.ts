@@ -21,7 +21,7 @@ export class CriarPlanoRevendaCreditoUseCase {
       throw new NotFoundException('Plano não encontrado');
     }
     try {
-      validarMargem(dados.valorVenda, plano.preco);
+      validarMargem(dados.valorVenda, plano.preco, plano.gratuito);
     } catch (erro) {
       throw new BadRequestException((erro as Error).message);
     }

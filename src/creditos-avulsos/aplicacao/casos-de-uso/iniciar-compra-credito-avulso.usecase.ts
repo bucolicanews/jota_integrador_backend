@@ -223,10 +223,12 @@ export class IniciarCompraCreditoAvulsoUseCase {
         webhook_url: webhookUrl,
         splits: {
           method: 'FIXED',
+          // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") --
+          // acontece quando o plano não tem margem (venda == custo).
           receivers: [
             { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
             { account: { id: platformAccountId }, amount: { value: platformAmountCentavos } },
-          ],
+          ].filter((receiver) => receiver.amount.value > 0),
         },
       });
     } catch (erro) {

@@ -153,13 +153,16 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
         method: 'FIXED' as const,
         // Contador pagando pra si mesmo: só a plataforma recebe (sellerAmount é sempre 0
         // nesse caso, não cadastrar o contador como receiver evita mandar conta nula/0 pra
-        // PagBank). Cliente pagando: split de sempre, contador + plataforma.
-        receivers: dados.pagoPeloContador
+        // PagBank). Cliente pagando: split de sempre, contador + plataforma -- mas se o
+        // plano não tem margem (venda == custo), sellerAmount também fica 0 e a PagBank
+        // rejeita receiver com amount zerado ("must be positive and non-zero").
+        receivers: (dados.pagoPeloContador
           ? [{ account: { id: platformAccountId }, amount: { value: platformAmountCentavos } }]
           : [
               { account: { id: contador.pagbankAccountId as string }, amount: { value: sellerAmountCentavos } },
               { account: { id: platformAccountId }, amount: { value: platformAmountCentavos } },
-            ],
+            ]
+        ).filter((receiver) => receiver.amount.value > 0),
       },
     };
 

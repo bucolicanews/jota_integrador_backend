@@ -26,7 +26,7 @@ export class AtualizarPlanoRevendaCreditoUseCase {
         throw new NotFoundException('Plano não encontrado');
       }
       try {
-        validarMargem(dados.valorVenda, planoCredito.preco);
+        validarMargem(dados.valorVenda, planoCredito.preco, planoCredito.gratuito);
       } catch (erro) {
         throw new BadRequestException((erro as Error).message);
       }
