@@ -7,7 +7,7 @@ export class AtualizarPlanoRevendaCreditoDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(0.01)
+  @Min(0)
   valorVenda?: number;
 
   @IsOptional()

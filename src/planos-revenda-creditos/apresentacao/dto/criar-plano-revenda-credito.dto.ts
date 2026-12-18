@@ -9,6 +9,6 @@ export class CriarPlanoRevendaCreditoDto {
   nome?: string | null;
 
   @IsNumber()
-  @Min(0.01)
+  @Min(0)
   valorVenda!: number;
 }
