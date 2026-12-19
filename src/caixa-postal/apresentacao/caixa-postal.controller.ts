@@ -30,7 +30,7 @@ import { MensagemCaixaPostal } from '../aplicacao/portas/mensagens-caixa-postal-
 
 @Controller('empresas/:empresaId/caixa-postal')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, ModulosGuard)
-@ExigirModulo('fiscal')
+@ExigirModulo('fiscal_caixa_postal')
 export class CaixaPostalController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,

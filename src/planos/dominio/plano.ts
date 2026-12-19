@@ -12,7 +12,19 @@ export const MODULOS_LICENCIAVEIS = [
   'protocolos',
   'bancos',
   'relatorios',
+  // "fiscal" continua existindo -- é o gate real de backend (@ExigirModulo('fiscal') em
+  // certificados/procuracoes/serpro.controller.ts: pré-requisito de certificado/procuração
+  // pra QUALQUER coisa fiscal, não dá pra fatiar). As 5 chaves abaixo são granulares, só
+  // pro MenuLateral.tsx decidir QUAL item aparece (2026-12-18): MEI é basico+pgmei+
+  // caixa_postal, Simples Nacional é pgdas+caixa_postal, Lucro Presumido é completo.
+  // Plano precisa marcar 'fiscal' + as granulares que quiser -- marcar só a granular sem
+  // 'fiscal' não libera nada no backend (certificado/procuração bloqueiam antes).
   'fiscal',
+  'fiscal_basico', // CCMEI
+  'fiscal_pgmei', // DAS do MEI (PGMEI)
+  'fiscal_pgdas', // PGDAS-D (Simples Nacional)
+  'fiscal_caixa_postal',
+  'fiscal_completo', // DCTFWeb, DAS/Consultas/DEFIS (Simples Nacional), Declaração Anual/Parcelamento (MEI), Emissão de NFS-e
   // Só gate pra EMPRESARIO_DONO/OPERADOR_EMPRESA (visão empresa) no MenuLateral -- contador/
   // admin usam o mesmo item de menu pro PRÓPRIO time, nunca depende de módulo de empresa-
   // cliente nenhuma (ver MenuLateral.tsx, itens duplicados por papel).
