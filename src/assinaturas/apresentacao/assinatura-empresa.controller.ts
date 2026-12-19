@@ -10,6 +10,7 @@ import { IniciarPagamentoAssinaturaCreditosUseCase, ResultadoIniciarPagamentoAss
 import { ListarPlanosRevendaDisponiveisUseCase, PlanoRevendaDisponivelAssinatura } from '../aplicacao/casos-de-uso/listar-planos-revenda-disponiveis.usecase';
 import { ObterAssinaturaAtualUseCase } from '../aplicacao/casos-de-uso/obter-assinatura-atual.usecase';
 import { ObterPagamentoPendenteAssinaturaUseCase } from '../aplicacao/casos-de-uso/obter-pagamento-pendente-assinatura.usecase';
+import { VerificarPagamentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/verificar-pagamento-assinatura.usecase';
 import { Assinatura } from '../aplicacao/portas/assinaturas-repositorio.port';
 import { PagamentoAssinaturaCredito } from '../aplicacao/portas/pagamentos-assinatura-creditos-repositorio.port';
 import { EscolherMetodoPagamentoAssinaturaDto } from './dto/escolher-metodo-pagamento-assinatura.dto';
@@ -32,6 +33,7 @@ export class AssinaturaEmpresaController {
     private readonly listarPlanosRevenda: ListarPlanosRevendaDisponiveisUseCase,
     private readonly iniciarPagamento: IniciarPagamentoAssinaturaCreditosUseCase,
     private readonly escolherMetodoPagamento: EscolherMetodoPagamentoAssinaturaUseCase,
+    private readonly verificarPagamento: VerificarPagamentoAssinaturaUseCase,
   ) {}
 
   @Get()
@@ -103,6 +105,17 @@ export class AssinaturaEmpresaController {
       customerEmail: dto.customerEmail,
       customerTelefoneE164: dto.customerTelefoneE164 ?? null,
     });
+  }
+
+  /** "Verificar na PagBank" self-service -- cobre o caso do webhook não ter chegado ainda (mesma lógica do lado do contador). */
+  @Post('pagamentos/:pagamentoId/verificar')
+  async verificarPagamentoRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('pagamentoId', ParseUUIDPipe) pagamentoId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<PagamentoAssinaturaCredito> {
+    this.exigirPosse(usuarioAtual, empresaId);
+    return this.verificarPagamento.executar(empresaId, pagamentoId);
   }
 
   /** Só a própria empresa ou a plataforma -- nunca o contador (ele já tem AssinaturasController pra isso). */
