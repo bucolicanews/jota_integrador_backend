@@ -32,6 +32,7 @@ interface LinhaEmpresa {
   tipo_pessoa: TipoPessoaEmpresa;
   razao_social: string;
   nome_fantasia: string | null;
+  email: string | null;
   cnpj: string;
   crc: string | null;
   regime_tributario: RegimeTributario | null;
@@ -51,7 +52,7 @@ interface LinhaEmpresa {
 }
 
 const COLUNAS_SELECT =
-  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id, modulos_liberados';
+  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, email, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id, modulos_liberados';
 
 @Injectable()
 export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
@@ -251,6 +252,7 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     const campos: Record<string, unknown> = {};
     if (dados.razaoSocial !== undefined) campos.razao_social = dados.razaoSocial;
     if (dados.nomeFantasia !== undefined) campos.nome_fantasia = dados.nomeFantasia;
+    if (dados.email !== undefined) campos.email = dados.email;
     if (dados.regimeTributario !== undefined) campos.regime_tributario = dados.regimeTributario;
     if (dados.tipoPessoa !== undefined) campos.tipo_pessoa = dados.tipoPessoa;
     if (dados.crc !== undefined) campos.crc = dados.crc;
@@ -341,6 +343,7 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       tipoPessoa: linha.tipo_pessoa,
       razaoSocial: linha.razao_social,
       nomeFantasia: linha.nome_fantasia,
+      email: linha.email,
       cnpj: linha.cnpj,
       crc: linha.crc,
       regimeTributario: linha.regime_tributario,

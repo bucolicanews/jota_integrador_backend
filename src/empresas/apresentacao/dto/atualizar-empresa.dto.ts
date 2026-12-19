@@ -1,4 +1,4 @@
-import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import {
   REGIMES_APURACAO_SIMPLES_NACIONAL,
   REGIMES_ESPECIAIS_TRIBUTACAO,
@@ -19,6 +19,12 @@ export class AtualizarEmpresaDto {
   @IsString()
   @MaxLength(200)
   nomeFantasia?: string | null;
+
+  // Só informativo (dados cadastrais) -- diferente do e-mail de login. null/'' limpa o campo.
+  @IsOptional()
+  @ValidateIf((o) => o.email)
+  @IsEmail()
+  email?: string | null;
 
   @IsOptional()
   @IsIn(REGIMES_TRIBUTARIOS)

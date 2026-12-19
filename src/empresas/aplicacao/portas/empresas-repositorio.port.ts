@@ -8,6 +8,8 @@ export interface Empresa {
   tipoPessoa: TipoPessoaEmpresa;
   razaoSocial: string;
   nomeFantasia: string | null;
+  /** E-mail de contato dos dados cadastrais -- diferente de `emailLogin` (login do EMPRESARIO_DONO), aqui é só informativo. */
+  email: string | null;
   cnpj: string;
   /** Registro no Conselho Regional de Contabilidade -- obrigatório quando tipoPessoa='fisica', senão sempre null. */
   crc: string | null;
@@ -73,6 +75,7 @@ export interface CredenciaisEmpresa {
 export interface DadosAtualizacaoEmpresa {
   razaoSocial?: string;
   nomeFantasia?: string | null;
+  email?: string | null;
   regimeTributario?: RegimeTributario | null;
   tipoPessoa?: TipoPessoaEmpresa;
   crc?: string | null;
