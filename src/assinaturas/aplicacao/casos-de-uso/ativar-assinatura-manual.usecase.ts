@@ -1,7 +1,8 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { PLANOS_REPOSITORIO, PlanosRepositorioPort } from '../../../planos/aplicacao/portas/planos-repositorio.port';
 import { planoExpirado } from '../../../planos/dominio/plano';
+import { validarAtivacaoSemCobranca } from '../../dominio/ativacao-manual';
 import { ASSINATURAS_REPOSITORIO, Assinatura, AssinaturasRepositorioPort } from '../portas/assinaturas-repositorio.port';
 
 export interface DadosAtivarAssinaturaManual {
@@ -9,6 +10,8 @@ export interface DadosAtivarAssinaturaManual {
   empresaId: string;
   planoId: string;
   planoRevendaId: string | null;
+  /** Derivado server-side do papel do usuário autenticado -- nunca aceito do client. */
+  chamadorEhPlataforma: boolean;
 }
 
 /**
@@ -37,6 +40,11 @@ export class AtivarAssinaturaManualUseCase {
     }
     if (planoExpirado(plano.dataValidade)) {
       throw new BadRequestException('Plano expirado -- não é possível ativar');
+    }
+    try {
+      validarAtivacaoSemCobranca(plano.gratuito, dados.chamadorEhPlataforma);
+    } catch (erro) {
+      throw new ForbiddenException((erro as Error).message);
     }
 
     const atual = await this.repositorio.buscarPorEmpresa(dados.empresaId);

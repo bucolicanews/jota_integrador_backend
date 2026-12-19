@@ -31,6 +31,8 @@ export interface EntradaCadastrarEmpresaComPlano {
   installments?: number;
   clienteNome: string;
   clienteEmail: string;
+  /** Derivado server-side do papel do usuário autenticado -- nunca aceito do client. */
+  chamadorEhPlataforma: boolean;
 }
 
 export interface ResultadoCadastrarEmpresaComPlano {
@@ -107,6 +109,7 @@ export class CadastrarEmpresaComPlanoUseCase {
         empresaId: empresa.id,
         planoId: dados.planoId,
         planoRevendaId: null,
+        chamadorEhPlataforma: dados.chamadorEhPlataforma,
       });
     } else {
       pagamento = await this.iniciarPagamento.executar({

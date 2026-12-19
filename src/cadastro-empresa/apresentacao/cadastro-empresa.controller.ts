@@ -4,7 +4,7 @@ import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.d
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
 import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.guard';
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
-import { Papel } from '../../auth/dominio/papel';
+import { ehPapelDePlataforma, Papel } from '../../auth/dominio/papel';
 import { CadastrarEmpresaComPlanoUseCase, ResultadoCadastrarEmpresaComPlano } from '../aplicacao/casos-de-uso/cadastrar-empresa-com-plano.usecase';
 import { CadastrarEmpresaComPlanoDto } from './dto/cadastrar-empresa-com-plano.dto';
 
@@ -44,6 +44,7 @@ export class CadastroEmpresaController {
       installments: dto.installments,
       clienteNome: dto.clienteNome,
       clienteEmail: dto.clienteEmail,
+      chamadorEhPlataforma: ehPapelDePlataforma(usuarioAtual.escopo),
     });
   }
 }

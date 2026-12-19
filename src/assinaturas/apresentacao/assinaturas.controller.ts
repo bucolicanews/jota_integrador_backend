@@ -50,18 +50,16 @@ export class AssinaturasController {
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<Assinatura> {
     this.exigirPosse(usuarioAtual, contadorId);
-    // "Ativar sem cobrar" é exclusivo da plataforma -- contador nunca ativa empresa-cliente
-    // de graça (regra já existia só no frontend, ModalCadastrarEmpresa; endpoint deixava
-    // qualquer contador chamar direto e furar isso). Contador sempre tem que cobrar (PIX
-    // dele mesmo ou "cliente paga depois"), nunca "grátis".
-    if (!ehPapelDePlataforma(usuarioAtual.escopo)) {
-      throw new ForbiddenException('Só a plataforma pode ativar uma assinatura sem cobrar');
-    }
+    // "Ativar sem cobrar" plano PAGO é exclusivo da plataforma -- plano gratuito
+    // qualquer contador pode ativar pra empresa da própria carteira. Regra real vive em
+    // validarAtivacaoSemCobranca (usecase), não aqui -- esse controller só repassa quem
+    // está chamando, pra valer também no cadastro de empresa nova (mesmo usecase).
     return this.ativarManual.executar({
       contadorId,
       empresaId,
       planoId: dto.planoId,
       planoRevendaId: dto.planoRevendaId ?? null,
+      chamadorEhPlataforma: ehPapelDePlataforma(usuarioAtual.escopo),
     });
   }
 
