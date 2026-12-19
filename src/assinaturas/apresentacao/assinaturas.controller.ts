@@ -9,8 +9,12 @@ import { AtualizarVencimentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/
 import { BloquearAssinaturaUseCase } from '../aplicacao/casos-de-uso/bloquear-assinatura.usecase';
 import { CancelarAssinaturaCreditoUseCase } from '../aplicacao/casos-de-uso/cancelar-assinatura-credito.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase, ResultadoIniciarPagamentoAssinaturaCreditos } from '../aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
+import { ListarPagamentosAssinaturaUseCase } from '../aplicacao/casos-de-uso/listar-pagamentos-assinatura.usecase';
 import { ObterAssinaturaAtualUseCase } from '../aplicacao/casos-de-uso/obter-assinatura-atual.usecase';
+import { RevogarPagamentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/revogar-pagamento-assinatura.usecase';
+import { VerificarPagamentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/verificar-pagamento-assinatura.usecase';
 import { Assinatura } from '../aplicacao/portas/assinaturas-repositorio.port';
+import { PagamentoAssinaturaCredito } from '../aplicacao/portas/pagamentos-assinatura-creditos-repositorio.port';
 import { AtivarAssinaturaManualDto } from './dto/ativar-assinatura-manual.dto';
 import { AtualizarVencimentoAssinaturaDto } from './dto/atualizar-vencimento-assinatura.dto';
 import { IniciarPagamentoAssinaturaDto } from './dto/iniciar-pagamento-assinatura.dto';
@@ -30,6 +34,9 @@ export class AssinaturasController {
     private readonly cancelar: CancelarAssinaturaCreditoUseCase,
     private readonly iniciarPagamento: IniciarPagamentoAssinaturaCreditosUseCase,
     private readonly atualizarVencimento: AtualizarVencimentoAssinaturaUseCase,
+    private readonly listarPagamentos: ListarPagamentosAssinaturaUseCase,
+    private readonly revogarPagamento: RevogarPagamentoAssinaturaUseCase,
+    private readonly verificarPagamento: VerificarPagamentoAssinaturaUseCase,
   ) {}
 
   @Get()
@@ -104,6 +111,39 @@ export class AssinaturasController {
       customerTelefoneE164: dto.customerTelefoneE164 ?? null,
       pagoPeloContador: dto.pagoPeloContador ?? false,
     });
+  }
+
+  @Get('pagamentos')
+  async pagamentosRota(
+    @Param('contadorId', ParseUUIDPipe) contadorId: string,
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<PagamentoAssinaturaCredito[]> {
+    this.exigirPosse(usuarioAtual, contadorId);
+    return this.listarPagamentos.executar(empresaId);
+  }
+
+  @Post('pagamentos/:pagamentoId/revogar')
+  async revogarPagamentoRota(
+    @Param('contadorId', ParseUUIDPipe) contadorId: string,
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('pagamentoId', ParseUUIDPipe) pagamentoId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    this.exigirPosse(usuarioAtual, contadorId);
+    await this.revogarPagamento.executar(empresaId, pagamentoId);
+    return { ok: true };
+  }
+
+  @Post('pagamentos/:pagamentoId/verificar')
+  async verificarPagamentoRota(
+    @Param('contadorId', ParseUUIDPipe) contadorId: string,
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('pagamentoId', ParseUUIDPipe) pagamentoId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<PagamentoAssinaturaCredito> {
+    this.exigirPosse(usuarioAtual, contadorId);
+    return this.verificarPagamento.executar(empresaId, pagamentoId);
   }
 
   @Patch('vencimento')

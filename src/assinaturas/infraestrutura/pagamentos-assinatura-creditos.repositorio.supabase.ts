@@ -21,10 +21,11 @@ interface Linha {
   pix_code: string | null;
   pix_qr_url: string | null;
   status: StatusPagamentoAssinaturaCredito;
+  criado_em: string;
 }
 
 const COLUNAS =
-  'id, contador_id, empresa_id, plano_id, plano_revenda_id, valor_total, platform_amount, seller_amount, metodo, pagbank_order_id, pix_code, pix_qr_url, status';
+  'id, contador_id, empresa_id, plano_id, plano_revenda_id, valor_total, platform_amount, seller_amount, metodo, pagbank_order_id, pix_code, pix_qr_url, status, criado_em';
 
 @Injectable()
 export class PagamentosAssinaturaCreditosRepositorioSupabase implements PagamentosAssinaturaCreditosRepositorioPort {
@@ -63,6 +64,32 @@ export class PagamentosAssinaturaCreditosRepositorioSupabase implements Pagament
 
     if (error) {
       throw new InternalServerErrorException(`Falha ao buscar pagamento pendente: ${error.message}`);
+    }
+    return data ? this.mapear(data as Linha) : null;
+  }
+
+  async listarPorEmpresa(empresaId: string): Promise<PagamentoAssinaturaCredito[]> {
+    const { data, error } = await this.supabase.admin
+      .from('pagamentos_assinatura_creditos')
+      .select(COLUNAS)
+      .eq('empresa_id', empresaId)
+      .order('criado_em', { ascending: false });
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao listar pagamentos da assinatura: ${error.message}`);
+    }
+    return (data as Linha[]).map((linha) => this.mapear(linha));
+  }
+
+  async buscarPorId(id: string): Promise<PagamentoAssinaturaCredito | null> {
+    const { data, error } = await this.supabase.admin
+      .from('pagamentos_assinatura_creditos')
+      .select(COLUNAS)
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao buscar pagamento: ${error.message}`);
     }
     return data ? this.mapear(data as Linha) : null;
   }
@@ -125,6 +152,7 @@ export class PagamentosAssinaturaCreditosRepositorioSupabase implements Pagament
       pixCode: linha.pix_code,
       pixQrUrl: linha.pix_qr_url,
       status: linha.status,
+      criadoEm: linha.criado_em,
     };
   }
 }

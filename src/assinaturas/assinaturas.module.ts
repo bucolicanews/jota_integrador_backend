@@ -12,10 +12,13 @@ import { BloquearAssinaturaUseCase } from './aplicacao/casos-de-uso/bloquear-ass
 import { CancelarAssinaturaCreditoUseCase } from './aplicacao/casos-de-uso/cancelar-assinatura-credito.usecase';
 import { ExigirAssinaturaAtivaUseCase } from './aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase } from './aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
+import { ListarPagamentosAssinaturaUseCase } from './aplicacao/casos-de-uso/listar-pagamentos-assinatura.usecase';
 import { ListarPlanosRevendaDisponiveisUseCase } from './aplicacao/casos-de-uso/listar-planos-revenda-disponiveis.usecase';
 import { ObterAssinaturaAtualUseCase } from './aplicacao/casos-de-uso/obter-assinatura-atual.usecase';
 import { ObterPagamentoPendenteAssinaturaUseCase } from './aplicacao/casos-de-uso/obter-pagamento-pendente-assinatura.usecase';
 import { ProcessarWebhookPagbankCreditosUseCase } from './aplicacao/casos-de-uso/processar-webhook-pagbank-creditos.usecase';
+import { RevogarPagamentoAssinaturaUseCase } from './aplicacao/casos-de-uso/revogar-pagamento-assinatura.usecase';
+import { VerificarPagamentoAssinaturaUseCase } from './aplicacao/casos-de-uso/verificar-pagamento-assinatura.usecase';
 import { ASSINATURAS_REPOSITORIO } from './aplicacao/portas/assinaturas-repositorio.port';
 import { PAGAMENTOS_ASSINATURA_CREDITOS_REPOSITORIO } from './aplicacao/portas/pagamentos-assinatura-creditos-repositorio.port';
 import { AssinaturaEmpresaController } from './apresentacao/assinatura-empresa.controller';
@@ -43,6 +46,9 @@ import { PagamentosAssinaturaCreditosRepositorioSupabase } from './infraestrutur
     CancelarAssinaturaCreditoUseCase,
     ExigirAssinaturaAtivaUseCase,
     IniciarPagamentoAssinaturaCreditosUseCase,
+    ListarPagamentosAssinaturaUseCase,
+    RevogarPagamentoAssinaturaUseCase,
+    VerificarPagamentoAssinaturaUseCase,
     ListarPlanosRevendaDisponiveisUseCase,
     ProcessarWebhookPagbankCreditosUseCase,
     AssinaturasVencimentoCron,
