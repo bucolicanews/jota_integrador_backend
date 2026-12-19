@@ -5,12 +5,14 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { ehPapelDePlataforma } from '../../auth/dominio/papel';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { EscolherMetodoPagamentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/escolher-metodo-pagamento-assinatura.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase, ResultadoIniciarPagamentoAssinaturaCreditos } from '../aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
 import { ListarPlanosRevendaDisponiveisUseCase, PlanoRevendaDisponivelAssinatura } from '../aplicacao/casos-de-uso/listar-planos-revenda-disponiveis.usecase';
 import { ObterAssinaturaAtualUseCase } from '../aplicacao/casos-de-uso/obter-assinatura-atual.usecase';
 import { ObterPagamentoPendenteAssinaturaUseCase } from '../aplicacao/casos-de-uso/obter-pagamento-pendente-assinatura.usecase';
 import { Assinatura } from '../aplicacao/portas/assinaturas-repositorio.port';
 import { PagamentoAssinaturaCredito } from '../aplicacao/portas/pagamentos-assinatura-creditos-repositorio.port';
+import { EscolherMetodoPagamentoAssinaturaDto } from './dto/escolher-metodo-pagamento-assinatura.dto';
 import { IniciarPagamentoAssinaturaDto } from './dto/iniciar-pagamento-assinatura.dto';
 
 /**
@@ -29,6 +31,7 @@ export class AssinaturaEmpresaController {
     private readonly obterPagamentoPendente: ObterPagamentoPendenteAssinaturaUseCase,
     private readonly listarPlanosRevenda: ListarPlanosRevendaDisponiveisUseCase,
     private readonly iniciarPagamento: IniciarPagamentoAssinaturaCreditosUseCase,
+    private readonly escolherMetodoPagamento: EscolherMetodoPagamentoAssinaturaUseCase,
   ) {}
 
   @Get()
@@ -74,6 +77,26 @@ export class AssinaturaEmpresaController {
       contadorId: empresa.contadorId,
       empresaId,
       planoId: dto.planoId,
+      metodo: dto.metodo,
+      cardEncrypted: dto.cardEncrypted,
+      installments: dto.installments,
+      customerEmail: dto.customerEmail,
+      customerTelefoneE164: dto.customerTelefoneE164 ?? null,
+    });
+  }
+
+  /** 2º passo de "cliente paga depois": contador já criou a intenção, a própria empresa escolhe o método e paga aqui. */
+  @Post('pagamentos/:pagamentoId/escolher-metodo')
+  async escolherMetodoPagamentoRota(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('pagamentoId', ParseUUIDPipe) pagamentoId: string,
+    @Body() dto: EscolherMetodoPagamentoAssinaturaDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ResultadoIniciarPagamentoAssinaturaCreditos> {
+    this.exigirPosse(usuarioAtual, empresaId);
+    return this.escolherMetodoPagamento.executar({
+      empresaId,
+      pagamentoId,
       metodo: dto.metodo,
       cardEncrypted: dto.cardEncrypted,
       installments: dto.installments,

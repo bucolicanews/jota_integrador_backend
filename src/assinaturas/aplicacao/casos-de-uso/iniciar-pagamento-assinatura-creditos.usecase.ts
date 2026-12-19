@@ -1,15 +1,16 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PagbankConfigService } from '../../../common/pagbank/pagbank-config.service';
-import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
-import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { ConfiguracaoSplitPagBank, PagbankConfigService } from '../../../common/pagbank/pagbank-config.service';
+import { Contador, CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
+import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import {
   PLANOS_REVENDA_CREDITOS_REPOSITORIO,
   PlanosRevendaCreditosRepositorioPort,
 } from '../../../planos-revenda-creditos/aplicacao/portas/planos-revenda-creditos-repositorio.port';
-import { PLANOS_REPOSITORIO, PlanosRepositorioPort } from '../../../planos/aplicacao/portas/planos-repositorio.port';
+import { Plano, PLANOS_REPOSITORIO, PlanosRepositorioPort } from '../../../planos/aplicacao/portas/planos-repositorio.port';
 import { planoExpirado } from '../../../planos/dominio/plano';
 import {
   PAGAMENTOS_ASSINATURA_CREDITOS_REPOSITORIO,
+  PagamentoAssinaturaCredito,
   PagamentosAssinaturaCreditosRepositorioPort,
 } from '../portas/pagamentos-assinatura-creditos-repositorio.port';
 
@@ -17,11 +18,18 @@ export interface DadosIniciarPagamentoAssinaturaCreditos {
   contadorId: string;
   empresaId: string;
   planoId: string;
-  metodo: 'pix' | 'cartao';
+  /**
+   * Ausente = "cliente paga depois" SEM escolher método ainda -- cria só a intenção
+   * (pagamento pendente, sem ordem PagBank), o cliente escolhe PIX/cartão depois na
+   * própria página dele (ver EscolherMetodoPagamentoAssinaturaUseCase). Só vale quando
+   * `pagoPeloContador` é false/ausente -- o contador sempre escolhe o método na hora.
+   */
+  metodo?: 'pix' | 'cartao';
   /** Obrigatório quando metodo='cartao' -- PagSeguro.encryptCard() no navegador, nunca número/CVV em texto puro. */
   cardEncrypted?: string;
   installments?: number;
-  customerEmail: string;
+  /** Obrigatório quando `metodo` é informado (exigido pela PagBank pra montar a ordem). */
+  customerEmail?: string;
   customerTelefoneE164: string | null;
   /**
    * true = o próprio CONTADOR está pagando (cobra só plano.preco, o custo real da Jota --
@@ -38,6 +46,14 @@ export interface ResultadoIniciarPagamentoAssinaturaCreditos {
   pixQrUrl: string | null;
 }
 
+export interface DadosEscolhaMetodoPagamento {
+  metodo: 'pix' | 'cartao';
+  cardEncrypted?: string;
+  installments?: number;
+  customerEmail: string;
+  customerTelefoneE164: string | null;
+}
+
 function telefoneParaPagBank(telefoneE164: string | null): { country: string; area: string; number: string; type: 'MOBILE' }[] | undefined {
   if (!telefoneE164) return undefined;
   const digitos = telefoneE164.replace(/\D/g, '');
@@ -46,11 +62,12 @@ function telefoneParaPagBank(telefoneE164: string | null): { country: string; ar
 }
 
 /**
- * Inicia a cobrança PIX com split (plataforma fica com plano.preco, contador com a
+ * Inicia a cobrança PIX/cartão com split (plataforma fica com plano.preco, contador com a
  * margem do plano de revenda dele) da assinatura de créditos SERPRO da empresa. A
  * assinatura SÓ fica ativa/creditada quando o webhook confirmar o pagamento
- * (ProcessarWebhookPagbankCreditosUseCase) -- aqui só cria a "intenção de pagar". Mesmo
- * desenho de IniciarPagamentoAtivacaoLicencaUseCase.
+ * (ProcessarWebhookPagbankCreditosUseCase) -- aqui só cria a "intenção de pagar" (ou, se
+ * `metodo` vier junto, já cria a ordem PagBank na mesma chamada). Mesmo desenho de
+ * IniciarPagamentoAtivacaoLicencaUseCase.
  */
 @Injectable()
 export class IniciarPagamentoAssinaturaCreditosUseCase {
@@ -68,6 +85,12 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
   async executar(dados: DadosIniciarPagamentoAssinaturaCreditos): Promise<ResultadoIniciarPagamentoAssinaturaCreditos> {
     if (dados.metodo === 'cartao' && !dados.cardEncrypted) {
       throw new BadRequestException('cardEncrypted é obrigatório pra pagamento com cartão');
+    }
+    if (dados.metodo && !dados.customerEmail) {
+      throw new BadRequestException('customerEmail é obrigatório pra criar a ordem de pagamento');
+    }
+    if (!dados.metodo && dados.pagoPeloContador) {
+      throw new BadRequestException('Contador pagando precisa escolher o método na hora');
     }
 
     const pertence = await this.empresasRepositorio.pertenceAoContador(dados.empresaId, dados.contadorId);
@@ -98,11 +121,11 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
       throw new BadRequestException('Cadastre sua conta PagBank antes de vender com cobrança real');
     }
 
-    const { client, webhookUrl, splitHabilitado, platformAccountId } = await this.pagbankConfig.obterConfiguracaoSplit('assinatura-creditos');
-    if (!splitHabilitado) {
+    const configuracaoSplit = await this.pagbankConfig.obterConfiguracaoSplit('assinatura-creditos');
+    if (!configuracaoSplit.splitHabilitado) {
       throw new BadRequestException('Pagamentos com split estão temporariamente indisponíveis -- ative o plano manualmente enquanto isso');
     }
-    if (!platformAccountId) {
+    if (!configuracaoSplit.platformAccountId) {
       throw new BadRequestException('Conta PagBank da plataforma não configurada -- contate o suporte');
     }
 
@@ -120,7 +143,7 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
     // margem de revenda -- ele não "vende" pra si. Cliente pagando (padrão): cobra o preço
     // de venda completo, contador fica com a margem via split (comportamento de sempre).
     const valorTotal = dados.pagoPeloContador ? plano.preco : planoRevenda.valorVenda;
-    const platformAmount = dados.pagoPeloContador ? plano.preco : plano.preco;
+    const platformAmount = plano.preco;
     const sellerAmount = dados.pagoPeloContador ? 0 : valorTotal - platformAmount; // resto fica com o contador, absorve arredondamento
 
     const pagamento = await this.pagamentosRepositorio.criar({
@@ -131,11 +154,49 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
       valorTotal,
       platformAmount,
       sellerAmount,
-      metodo: dados.metodo,
+      metodo: dados.metodo ?? null,
     });
 
-    const valorTotalCentavos = Math.round(valorTotal * 100);
-    const platformAmountCentavos = Math.round(platformAmount * 100);
+    if (!dados.metodo) {
+      // Intenção pura -- o cliente escolhe o método depois (link/e-mail), nenhuma ordem
+      // PagBank existe ainda. Ver EscolherMetodoPagamentoAssinaturaUseCase.
+      return { pagamentoId: pagamento.id, pixCode: null, pixQrUrl: null };
+    }
+
+    return this.criarOrdemPagBank(
+      pagamento,
+      plano,
+      contador,
+      empresa,
+      { metodo: dados.metodo, cardEncrypted: dados.cardEncrypted, installments: dados.installments, customerEmail: dados.customerEmail!, customerTelefoneE164: dados.customerTelefoneE164 },
+      configuracaoSplit,
+      Boolean(dados.pagoPeloContador),
+    );
+  }
+
+  /**
+   * Cria a ordem PagBank de verdade (PIX ou cartão) pro pagamento já existente -- usado
+   * tanto pelo fluxo de 1 passo acima (método escolhido na criação) quanto pelo fluxo de 2
+   * passos do EscolherMetodoPagamentoAssinaturaUseCase (intenção criada antes, método
+   * escolhido pelo cliente depois). `pagamento.sellerAmount`/`platformAmount` já estão
+   * congelados desde a criação da intenção -- nunca recalculados aqui.
+   */
+  async criarOrdemPagBank(
+    pagamento: PagamentoAssinaturaCredito,
+    plano: Plano,
+    contador: Contador,
+    empresa: Empresa,
+    dados: DadosEscolhaMetodoPagamento,
+    configuracaoSplit: ConfiguracaoSplitPagBank,
+    pagoPeloContador: boolean,
+  ): Promise<ResultadoIniciarPagamentoAssinaturaCreditos> {
+    if (dados.metodo === 'cartao' && !dados.cardEncrypted) {
+      throw new BadRequestException('cardEncrypted é obrigatório pra pagamento com cartão');
+    }
+
+    const { client, webhookUrl, platformAccountId } = configuracaoSplit;
+    const valorTotalCentavos = Math.round(pagamento.valorTotal * 100);
+    const platformAmountCentavos = Math.round(pagamento.platformAmount * 100);
     const sellerAmountCentavos = valorTotalCentavos - platformAmountCentavos;
 
     const params = {
@@ -157,14 +218,14 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
       // contador + plataforma -- mas se o plano não tem margem (venda == custo), sellerAmount
       // fica 0 e a PagBank rejeita receiver com amount zerado ("must be positive and non-zero"),
       // daí o filter.
-      ...(dados.pagoPeloContador
+      ...(pagoPeloContador
         ? {}
         : {
             splits: {
               method: 'FIXED' as const,
               receivers: [
                 { account: { id: contador.pagbankAccountId as string }, amount: { value: sellerAmountCentavos } },
-                { account: { id: platformAccountId }, amount: { value: platformAmountCentavos } },
+                { account: { id: platformAccountId as string }, amount: { value: platformAmountCentavos } },
               ].filter((receiver) => receiver.amount.value > 0),
             },
           }),
@@ -183,6 +244,8 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
       this.logger.error(`Falha ao criar ordem PagBank (pagamento=${pagamento.id}): ${(erro as Error).message}`);
       throw new BadRequestException((erro as Error).message ?? 'Falha ao processar o pagamento na PagBank');
     }
+
+    await this.pagamentosRepositorio.definirMetodo(pagamento.id, dados.metodo);
 
     const charge = resposta?.charges?.[0];
     const pixCode: string | null = charge?.qr_code?.text ?? null;

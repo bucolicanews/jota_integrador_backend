@@ -4,8 +4,10 @@ export class IniciarPagamentoAssinaturaDto {
   @IsUUID()
   planoId!: string;
 
+  /** Ausente = "cliente paga depois" sem escolher método ainda (ver usecase). */
+  @IsOptional()
   @IsIn(['pix', 'cartao'])
-  metodo!: 'pix' | 'cartao';
+  metodo?: 'pix' | 'cartao';
 
   /** Obrigatório quando metodo='cartao' -- PagSeguro.encryptCard() no navegador, nunca número/CVV em texto puro. */
   @IsOptional()
@@ -17,8 +19,10 @@ export class IniciarPagamentoAssinaturaDto {
   @Min(1)
   installments?: number;
 
+  /** Obrigatório quando `metodo` é informado (validado no usecase). */
+  @IsOptional()
   @IsEmail()
-  customerEmail!: string;
+  customerEmail?: string;
 
   // Formato E.164 (+5511999998888) -- PagBank exige country/area/number separados,
   // convertidos na Application; sem telefone salvo, o campo é omitido (nunca inventado).

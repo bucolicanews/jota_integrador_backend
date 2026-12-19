@@ -16,7 +16,7 @@ interface Linha {
   valor_total: number;
   platform_amount: number;
   seller_amount: number;
-  metodo: 'pix' | 'cartao';
+  metodo: 'pix' | 'cartao' | null;
   pagbank_order_id: string | null;
   pix_code: string | null;
   pix_qr_url: string | null;
@@ -114,6 +114,13 @@ export class PagamentosAssinaturaCreditosRepositorioSupabase implements Pagament
       .eq('id', id);
     if (error) {
       throw new InternalServerErrorException(`Falha ao gravar dados do PIX: ${error.message}`);
+    }
+  }
+
+  async definirMetodo(id: string, metodo: 'pix' | 'cartao'): Promise<void> {
+    const { error } = await this.supabase.admin.from('pagamentos_assinatura_creditos').update({ metodo }).eq('id', id);
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao gravar método do pagamento: ${error.message}`);
     }
   }
 

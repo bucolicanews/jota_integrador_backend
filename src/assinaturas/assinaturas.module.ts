@@ -10,6 +10,8 @@ import { AtivarAssinaturaManualUseCase } from './aplicacao/casos-de-uso/ativar-a
 import { AtualizarVencimentoAssinaturaUseCase } from './aplicacao/casos-de-uso/atualizar-vencimento-assinatura.usecase';
 import { BloquearAssinaturaUseCase } from './aplicacao/casos-de-uso/bloquear-assinatura.usecase';
 import { CancelarAssinaturaCreditoUseCase } from './aplicacao/casos-de-uso/cancelar-assinatura-credito.usecase';
+import { EnviarEmailLinkPagamentoAssinaturaUseCase } from './aplicacao/casos-de-uso/enviar-email-link-pagamento-assinatura.usecase';
+import { EscolherMetodoPagamentoAssinaturaUseCase } from './aplicacao/casos-de-uso/escolher-metodo-pagamento-assinatura.usecase';
 import { ExigirAssinaturaAtivaUseCase } from './aplicacao/casos-de-uso/exigir-assinatura-ativa.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase } from './aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
 import { ListarPagamentosAssinaturaUseCase } from './aplicacao/casos-de-uso/listar-pagamentos-assinatura.usecase';
@@ -27,6 +29,7 @@ import { WebhookPagbankCreditosController } from './apresentacao/webhook-pagbank
 import { AssinaturasVencimentoCron } from './infraestrutura/assinaturas-vencimento.cron';
 import { AssinaturasRepositorioSupabase } from './infraestrutura/assinaturas.repositorio.supabase';
 import { PagamentosAssinaturaCreditosRepositorioSupabase } from './infraestrutura/pagamentos-assinatura-creditos.repositorio.supabase';
+import { EmailLinkPagamentoService } from '../common/email/email-link-pagamento.service';
 
 @Module({
   // PlanosModule -- catálogo de planos de créditos. PlanosRevendaCreditosModule -- plano
@@ -46,6 +49,9 @@ import { PagamentosAssinaturaCreditosRepositorioSupabase } from './infraestrutur
     CancelarAssinaturaCreditoUseCase,
     ExigirAssinaturaAtivaUseCase,
     IniciarPagamentoAssinaturaCreditosUseCase,
+    EscolherMetodoPagamentoAssinaturaUseCase,
+    EnviarEmailLinkPagamentoAssinaturaUseCase,
+    EmailLinkPagamentoService,
     ListarPagamentosAssinaturaUseCase,
     RevogarPagamentoAssinaturaUseCase,
     VerificarPagamentoAssinaturaUseCase,

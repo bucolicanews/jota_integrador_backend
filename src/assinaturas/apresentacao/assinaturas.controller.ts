@@ -8,6 +8,7 @@ import { AtivarAssinaturaManualUseCase } from '../aplicacao/casos-de-uso/ativar-
 import { AtualizarVencimentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/atualizar-vencimento-assinatura.usecase';
 import { BloquearAssinaturaUseCase } from '../aplicacao/casos-de-uso/bloquear-assinatura.usecase';
 import { CancelarAssinaturaCreditoUseCase } from '../aplicacao/casos-de-uso/cancelar-assinatura-credito.usecase';
+import { EnviarEmailLinkPagamentoAssinaturaUseCase } from '../aplicacao/casos-de-uso/enviar-email-link-pagamento-assinatura.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase, ResultadoIniciarPagamentoAssinaturaCreditos } from '../aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
 import { ListarPagamentosAssinaturaUseCase } from '../aplicacao/casos-de-uso/listar-pagamentos-assinatura.usecase';
 import { ObterAssinaturaAtualUseCase } from '../aplicacao/casos-de-uso/obter-assinatura-atual.usecase';
@@ -17,6 +18,7 @@ import { Assinatura } from '../aplicacao/portas/assinaturas-repositorio.port';
 import { PagamentoAssinaturaCredito } from '../aplicacao/portas/pagamentos-assinatura-creditos-repositorio.port';
 import { AtivarAssinaturaManualDto } from './dto/ativar-assinatura-manual.dto';
 import { AtualizarVencimentoAssinaturaDto } from './dto/atualizar-vencimento-assinatura.dto';
+import { EnviarEmailLinkPagamentoAssinaturaDto } from './dto/enviar-email-link-pagamento-assinatura.dto';
 import { IniciarPagamentoAssinaturaDto } from './dto/iniciar-pagamento-assinatura.dto';
 
 /**
@@ -37,6 +39,7 @@ export class AssinaturasController {
     private readonly listarPagamentos: ListarPagamentosAssinaturaUseCase,
     private readonly revogarPagamento: RevogarPagamentoAssinaturaUseCase,
     private readonly verificarPagamento: VerificarPagamentoAssinaturaUseCase,
+    private readonly enviarEmailLinkPagamento: EnviarEmailLinkPagamentoAssinaturaUseCase,
   ) {}
 
   @Get()
@@ -144,6 +147,19 @@ export class AssinaturasController {
   ): Promise<PagamentoAssinaturaCredito> {
     this.exigirPosse(usuarioAtual, contadorId);
     return this.verificarPagamento.executar(empresaId, pagamentoId);
+  }
+
+  @Post('pagamentos/:pagamentoId/enviar-email')
+  async enviarEmailLinkPagamentoRota(
+    @Param('contadorId', ParseUUIDPipe) contadorId: string,
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('pagamentoId', ParseUUIDPipe) pagamentoId: string,
+    @Body() dto: EnviarEmailLinkPagamentoAssinaturaDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    this.exigirPosse(usuarioAtual, contadorId);
+    await this.enviarEmailLinkPagamento.executar(empresaId, pagamentoId, dto.email);
+    return { ok: true };
   }
 
   @Patch('vencimento')
