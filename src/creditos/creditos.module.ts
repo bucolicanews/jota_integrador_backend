@@ -38,9 +38,15 @@ import { PrecosServicosRepositorioSupabase } from './infraestrutura/precos-servi
   // automaticamente na renovação (webhook Stripe), mesmo caso de uso do ajuste manual.
   // ObterPrecoServicoUseCase exportado -- emissao-nfse/ (Fase 7) consulta o preço configurável
   // antes de decidir se debita crédito pela emissão.
+  // ObterSaldoUseCase/ListarMovimentosUseCase/DebitarCreditosManualUseCase também
+  // exportados -- creditos-contador/ delega pra cá depois de resolver a empresa interna
+  // do contador (tipo='interna_contador'), em vez de duplicar a lógica de saldo/extrato.
   exports: [
     CREDITOS_REPOSITORIO,
+    ObterSaldoUseCase,
+    ListarMovimentosUseCase,
     DebitarCreditosUseCase,
+    DebitarCreditosManualUseCase,
     EstornarCreditosUseCase,
     CreditarCreditosUseCase,
     ObterPrecoServicoUseCase,
