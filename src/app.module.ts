@@ -17,6 +17,7 @@ import { CadastroEmpresaModule } from './cadastro-empresa/cadastro-empresa.modul
 import { ContadoresModule } from './contadores/contadores.module';
 import { SerproModule } from './serpro/serpro.module';
 import { CreditosModule } from './creditos/creditos.module';
+import { CreditosContadorModule } from './creditos-contador/creditos-contador.module';
 import { ProcuracoesModule } from './procuracoes/procuracoes.module';
 import { CertificadosModule } from './certificados/certificados.module';
 import { AssinaturasModule } from './assinaturas/assinaturas.module';
@@ -86,6 +87,7 @@ import { FolhaPagamentoModule } from './folha-pagamento/folha-pagamento.module';
     CadastroEmpresaModule,
     ContadoresModule,
     CreditosModule,
+    CreditosContadorModule,
     SerproModule,
     ProcuracoesModule,
     CertificadosModule,
