@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DebitarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/debitar-creditos.usecase';
 import { EstornarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/estornar-creditos.usecase';
 import { custoDaOperacao } from '../../../creditos/dominio/credito';
@@ -32,6 +32,8 @@ export interface ResultadoTesteConexao {
  */
 @Injectable()
 export class TestarConexaoSerproUseCase {
+  private readonly logger = new Logger(TestarConexaoSerproUseCase.name);
+
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
@@ -75,9 +77,13 @@ export class TestarConexaoSerproUseCase {
         documentoTrial: '99999999999999',
       });
       sucesso = resposta.sucesso;
-      if (!sucesso) codigoErro = `HTTP_${resposta.statusHttp}`;
-    } catch {
+      if (!sucesso) {
+        codigoErro = `HTTP_${resposta.statusHttp}`;
+        this.logger.error(`Falha ao testar conexão SERPRO (empresa ${empresaId}): HTTP ${resposta.statusHttp} -- ${JSON.stringify(resposta.corpo)}`);
+      }
+    } catch (erro) {
       codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao testar conexão SERPRO (empresa ${empresaId}): ${(erro as Error).message}`);
     }
 
     if (!sucesso) {
