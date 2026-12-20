@@ -102,6 +102,9 @@ export class SincronizarProcuracaoUseCase {
         procuracoesSerpro = this.extrairProcuracoes(resposta.corpo);
       } else {
         codigoErro = `HTTP_${resposta.statusHttp}`;
+        this.logger.error(
+          `Falha ao sincronizar procuração (empresa ${empresaId}): HTTP ${resposta.statusHttp} -- ${JSON.stringify(resposta.corpo)}`,
+        );
       }
     } catch (erro) {
       // Mesmo buraco negro do SincronizarDasEmpresaUseCase (confirmado em produção 2026-12-20):
