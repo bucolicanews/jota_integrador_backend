@@ -32,7 +32,7 @@ export class PlanoConsultasIncluidasController {
     @Param('idSistema') idSistema: string,
     @Body() dto: DefinirConsultaIncluidaDto,
   ): Promise<ConsultaIncluidaPlano> {
-    return this.definirConsultaIncluida.executar(planoId, idSistema, dto.quantidadePorPeriodo, dto.periodo, dto.diaDoMes, dto.mesDoPeriodo);
+    return this.definirConsultaIncluida.executar(planoId, idSistema, dto.quantidadePorPeriodo, dto.periodo, dto.diasDoMes, dto.mesDoPeriodo);
   }
 
   @Delete(':idSistema')

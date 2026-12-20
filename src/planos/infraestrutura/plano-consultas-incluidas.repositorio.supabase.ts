@@ -12,11 +12,11 @@ interface Linha {
   id_sistema: string;
   quantidade_por_periodo: number;
   periodo: PeriodoConsultaIncluida;
-  dia_do_mes: number | null;
+  dias_do_mes: number[] | null;
   mes_do_periodo: number | null;
 }
 
-const COLUNAS = 'id, plano_id, id_sistema, quantidade_por_periodo, periodo, dia_do_mes, mes_do_periodo';
+const COLUNAS = 'id, plano_id, id_sistema, quantidade_por_periodo, periodo, dias_do_mes, mes_do_periodo';
 
 @Injectable()
 export class PlanoConsultasIncluidasRepositorioSupabase implements PlanoConsultasIncluidasRepositorioPort {
@@ -48,7 +48,7 @@ export class PlanoConsultasIncluidasRepositorioSupabase implements PlanoConsulta
     idSistema: string,
     quantidadePorPeriodo: number,
     periodo: PeriodoConsultaIncluida,
-    diaDoMes: number | null,
+    diasDoMes: number[] | null,
     mesDoPeriodo: number | null,
   ): Promise<ConsultaIncluidaPlano> {
     const { data, error } = await this.supabase.admin
@@ -59,7 +59,7 @@ export class PlanoConsultasIncluidasRepositorioSupabase implements PlanoConsulta
           id_sistema: idSistema,
           quantidade_por_periodo: quantidadePorPeriodo,
           periodo,
-          dia_do_mes: diaDoMes,
+          dias_do_mes: diasDoMes,
           mes_do_periodo: mesDoPeriodo,
         },
         { onConflict: 'plano_id,id_sistema' },
@@ -86,7 +86,7 @@ export class PlanoConsultasIncluidasRepositorioSupabase implements PlanoConsulta
       idSistema: linha.id_sistema,
       quantidadePorPeriodo: linha.quantidade_por_periodo,
       periodo: linha.periodo,
-      diaDoMes: linha.dia_do_mes,
+      diasDoMes: linha.dias_do_mes,
       mesDoPeriodo: linha.mes_do_periodo,
     };
   }

@@ -27,7 +27,7 @@ export class DefinirConsultaIncluidaUseCase {
     idSistema: string,
     quantidadePorPeriodo: number,
     periodo: PeriodoConsultaIncluida = 'mensal',
-    diaDoMes?: number,
+    diasDoMes?: number[],
     mesDoPeriodo?: number,
   ): Promise<ConsultaIncluidaPlano> {
     const plano = await this.planosRepositorio.buscarPorId(planoId);
@@ -45,19 +45,28 @@ export class DefinirConsultaIncluidaUseCase {
       return this.repositorio.definir(planoId, idSistema.trim().toUpperCase(), quantidadePorPeriodo, periodo, null, null);
     }
 
-    if (diaDoMes === undefined) {
-      throw new BadRequestException('diaDoMes é obrigatório pra esse período (dia em que a cota gratuita fica disponível)');
+    if (diasDoMes === undefined) {
+      throw new BadRequestException('diasDoMes é obrigatório pra esse período (um dia por unidade de quantidadePorPeriodo)');
+    }
+    if (diasDoMes.length !== quantidadePorPeriodo) {
+      throw new BadRequestException(`diasDoMes precisa ter exatamente ${quantidadePorPeriodo} dia(s), um por unidade de quantidadePorPeriodo`);
+    }
+    if (diasDoMes.some((dia) => dia < 1 || dia > 31)) {
+      throw new BadRequestException('Cada dia em diasDoMes precisa estar entre 1 e 31');
+    }
+    if (new Set(diasDoMes).size !== diasDoMes.length) {
+      throw new BadRequestException('diasDoMes não pode repetir o mesmo dia');
     }
 
     if (!mesesMaximos) {
       // mensal -- mesDoPeriodo não se aplica.
-      return this.repositorio.definir(planoId, idSistema.trim().toUpperCase(), quantidadePorPeriodo, periodo, diaDoMes, null);
+      return this.repositorio.definir(planoId, idSistema.trim().toUpperCase(), quantidadePorPeriodo, periodo, diasDoMes, null);
     }
 
     if (mesDoPeriodo === undefined || mesDoPeriodo < 1 || mesDoPeriodo > mesesMaximos) {
       throw new BadRequestException(`mesDoPeriodo é obrigatório pra periodo="${periodo}" e precisa estar entre 1 e ${mesesMaximos}`);
     }
 
-    return this.repositorio.definir(planoId, idSistema.trim().toUpperCase(), quantidadePorPeriodo, periodo, diaDoMes, mesDoPeriodo);
+    return this.repositorio.definir(planoId, idSistema.trim().toUpperCase(), quantidadePorPeriodo, periodo, diasDoMes, mesDoPeriodo);
   }
 }

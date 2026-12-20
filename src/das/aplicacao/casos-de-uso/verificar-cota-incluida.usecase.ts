@@ -40,20 +40,21 @@ export function inicioDoPeriodo(periodo: PeriodoConsultaIncluida): Date {
 }
 
 /**
- * true = hoje é o dia configurado pra essa cota disparar -- enforcement real pedido pelo
- * usuário (antes a cota só olhava quantidade usada no período, e na prática sempre caía no
- * dia 1 porque o cron é diário). Semanal nunca teve campo de dia -- sempre elegível, mesmo
- * comportamento reativo de antes.
+ * true = hoje é um dos dias configurados pra essa cota disparar -- enforcement real pedido
+ * pelo usuário (antes a cota só olhava quantidade usada no período, e na prática sempre
+ * caía no dia 1 porque o cron é diário; depois, um valor único de dia não dava pra expressar
+ * "2x/mês, dias 1 e 15" -- virou lista). Semanal nunca teve campo de dia -- sempre elegível,
+ * mesmo comportamento reativo de antes.
  */
-export function hojeEhDiaDaCota(cota: Pick<ConsultaIncluidaPlano, 'periodo' | 'diaDoMes' | 'mesDoPeriodo'>): boolean {
+export function hojeEhDiaDaCota(cota: Pick<ConsultaIncluidaPlano, 'periodo' | 'diasDoMes' | 'mesDoPeriodo'>): boolean {
   if (cota.periodo === 'semanal') {
     return true;
   }
   const agora = new Date();
   const mes = agora.getUTCMonth(); // 0-11
   const ultimoDiaDoMes = new Date(Date.UTC(agora.getUTCFullYear(), mes + 1, 0)).getUTCDate();
-  const diaEsperado = Math.min(cota.diaDoMes ?? 1, ultimoDiaDoMes);
-  if (agora.getUTCDate() !== diaEsperado) {
+  const diasEsperados = (cota.diasDoMes ?? [1]).map((dia) => Math.min(dia, ultimoDiaDoMes));
+  if (!diasEsperados.includes(agora.getUTCDate())) {
     return false;
   }
   const mesesPorCiclo = MESES_POR_CICLO[cota.periodo];

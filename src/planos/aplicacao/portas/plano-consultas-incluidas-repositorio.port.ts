@@ -6,8 +6,8 @@ export interface ConsultaIncluidaPlano {
   idSistema: string;
   quantidadePorPeriodo: number;
   periodo: PeriodoConsultaIncluida;
-  /** Dia do mês (1-31) em que a cota fica disponível -- null só quando periodo=semanal. */
-  diaDoMes: number | null;
+  /** Um dia (1-31) por unidade de quantidadePorPeriodo, sem repetir -- null só quando periodo=semanal. */
+  diasDoMes: number[] | null;
   /** Mês do ciclo (trimestral 1-3, semestral 1-6, anual 1-12) -- null pra mensal/semanal. */
   mesDoPeriodo: number | null;
 }
@@ -22,7 +22,7 @@ export interface PlanoConsultasIncluidasRepositorioPort {
     idSistema: string,
     quantidadePorPeriodo: number,
     periodo: PeriodoConsultaIncluida,
-    diaDoMes: number | null,
+    diasDoMes: number[] | null,
     mesDoPeriodo: number | null,
   ): Promise<ConsultaIncluidaPlano>;
   remover(planoId: string, idSistema: string): Promise<void>;
