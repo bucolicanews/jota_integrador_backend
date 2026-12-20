@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -79,6 +80,32 @@ export class ProcuracoesController {
     this.exigirPosse(usuarioAtual, empresa);
 
     return this.sincronizarProcuracao.executar(empresaId);
+  }
+
+  /**
+   * Fallback enquanto o sync automático (SincronizarProcuracaoUseCase) não é confiável em
+   * produção (falha silenciosa confirmada 2026-12-20) -- contador/empresa confirma na mão,
+   * depois de outorgar no gov.br, que a procuração está ativa. Mesma transição de domínio
+   * (pendente/expirada -> ativa), só que quem aciona é o dono, não a plataforma. Não aceita
+   * "revogada" nem data de expiração arbitrária -- isso continua exclusivo do PATCH/sync.
+   */
+  @Post('confirmar-manual')
+  async confirmarManualmente(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<Procuracao> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+
+    if (empresa.modoAcessoSerpro !== 'procuracao') {
+      throw new BadRequestException('Empresa não está no modo de acesso por procuração eletrônica');
+    }
+
+    return this.atualizarStatusProcuracao.executar(
+      empresaId,
+      { status: 'ativa', outorgadaEm: new Date().toISOString().slice(0, 10), expiraEm: null },
+      usuarioAtual.id,
+    );
   }
 
   private async buscarEmpresaOuFalhar(empresaId: string): Promise<Empresa> {
