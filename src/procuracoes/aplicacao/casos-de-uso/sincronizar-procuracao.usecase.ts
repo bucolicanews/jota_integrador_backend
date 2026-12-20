@@ -103,8 +103,11 @@ export class SincronizarProcuracaoUseCase {
       } else {
         codigoErro = `HTTP_${resposta.statusHttp}`;
       }
-    } catch {
+    } catch (erro) {
+      // Mesmo buraco negro do SincronizarDasEmpresaUseCase (confirmado em produção 2026-12-20):
+      // catch vazio gravava só 'ERRO_COMUNICACAO', nunca a causa real (auth/certificado/rede).
       codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao sincronizar procuração (empresa ${empresaId}): ${(erro as Error).message}`);
     }
 
     if (!sucesso) {
