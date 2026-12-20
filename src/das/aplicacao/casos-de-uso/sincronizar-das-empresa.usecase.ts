@@ -395,6 +395,8 @@ export class SincronizarDasEmpresaUseCase {
         idSistema: params.idSistema,
         idServico: params.idServico,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: params.dados,
         funcionalidade: params.funcionalidade,
       });

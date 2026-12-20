@@ -95,6 +95,8 @@ export class ObterDetalheMensagemUseCase {
         idSistema: ID_SISTEMA_CAIXA_POSTAL,
         idServico: ID_SERVICO_DETALHE,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: JSON.stringify({ isn: mensagem.serproIsn }),
       });
       sucesso = resposta.sucesso;

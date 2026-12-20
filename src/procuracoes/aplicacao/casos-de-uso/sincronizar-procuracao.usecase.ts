@@ -88,6 +88,8 @@ export class SincronizarProcuracaoUseCase {
         idSistema: ID_SISTEMA,
         idServico: ID_SERVICO,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: JSON.stringify({
           outorgante: empresa.cnpj,
           tipoOutorgante: '2',

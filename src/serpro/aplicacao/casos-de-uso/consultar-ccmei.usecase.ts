@@ -81,6 +81,8 @@ export class ConsultarCcmeiUseCase {
         idSistema: ID_SISTEMA_CCMEI,
         idServico: ID_SERVICO_DADOS_CCMEI,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
       });
       sucesso = resposta.sucesso;
       corpoResposta = resposta.corpo;

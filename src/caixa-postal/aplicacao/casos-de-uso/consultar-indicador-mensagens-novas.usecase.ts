@@ -62,6 +62,8 @@ export class ConsultarIndicadorMensagensNovasUseCase {
         idSistema: ID_SISTEMA_CAIXA_POSTAL,
         idServico: ID_SERVICO_INDICADOR,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         // Testado contra produção em 2026-12-02 (CNPJ real, acesso via certificado_proprio
         // já validado em CONSULTIMADECREC14 no mesmo teste) -- HTTP 400 tanto com dados=""
         // (doc oficial) quanto com dados="{}" (tentativa de correção). Causa raiz NÃO

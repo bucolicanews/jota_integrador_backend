@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DebitarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/debitar-creditos.usecase';
 import { EstornarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/estornar-creditos.usecase';
 import { custoDaOperacao } from '../../../creditos/dominio/credito';
@@ -48,6 +48,8 @@ const CUSTO_SIMPLES_NACIONAL = 'PGDAS';
  */
 @Injectable()
 export class GerarSegundaViaDasUseCase {
+  private readonly logger = new Logger(GerarSegundaViaDasUseCase.name);
+
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     @Inject(VERIFICAR_ACESSO_SERPRO) private readonly verificarAcesso: VerificarAcessoSerproPort,
@@ -120,6 +122,8 @@ export class GerarSegundaViaDasUseCase {
         idSistema: ID_SISTEMA_PGDASD,
         idServico: ID_SERVICO_GERAR_DAS,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: JSON.stringify({ periodoApuracao: competenciaParaAAAAMM(item.competencia), dataConsolidacao }),
         // GERARDAS12 é "Emitir", não "Consultar" (confirmado contra a doc oficial depois
         // de um 400 real -- ver comentário em FuncionalidadeSerpro).
@@ -128,8 +132,9 @@ export class GerarSegundaViaDasUseCase {
       sucesso = resposta.sucesso;
       corpo = resposta.corpo;
       if (!sucesso) codigoErro = `HTTP_${resposta.statusHttp}`;
-    } catch {
+    } catch (erro) {
       codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao chamar SERPRO (${ID_SISTEMA_PGDASD}/${ID_SERVICO_GERAR_DAS}): ${(erro as Error).message}`);
     }
 
     if (!sucesso && !dentroDaCota) {

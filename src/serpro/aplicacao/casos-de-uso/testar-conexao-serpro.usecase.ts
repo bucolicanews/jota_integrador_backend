@@ -69,6 +69,8 @@ export class TestarConexaoSerproUseCase {
         idSistema: ID_SISTEMA,
         idServico: ID_SERVICO,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: JSON.stringify({ statusLeitura: '0', indicadorPagina: '0', ponteiroPagina: '0'.repeat(24) }),
         documentoTrial: '99999999999999',
       });

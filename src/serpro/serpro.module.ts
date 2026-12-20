@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AssinaturasModule } from '../assinaturas/assinaturas.module';
+import { CertificadosModule } from '../certificados/certificados.module';
 import { CreditosModule } from '../creditos/creditos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { ConsultarCcmeiUseCase } from './aplicacao/casos-de-uso/consultar-ccmei.usecase';
@@ -27,6 +28,7 @@ import { VerificarAcessoSerproSupabase } from './infraestrutura/verificar-acesso
     EmpresasModule, // EMPRESAS_REPOSITORIO -- resolver CNPJ/contadorId da empresa consultada
     CreditosModule, // DebitarCreditosUseCase/EstornarCreditosUseCase -- pagar pela consulta
     AssinaturasModule, // ASSINATURAS_REPOSITORIO -- gate "empresa tem plano ativo?" antes de debitar
+    CertificadosModule, // CERTIFICADOS_REPOSITORIO -- SerproAuthService resolve o certificado de empresas em Modo B
   ],
   controllers: [SerproController, TestarConexaoSerproController],
   providers: [

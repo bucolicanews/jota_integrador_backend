@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DebitarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/debitar-creditos.usecase';
 import { EstornarCreditosUseCase } from '../../../creditos/aplicacao/casos-de-uso/estornar-creditos.usecase';
 import { custoDaOperacao } from '../../../creditos/dominio/credito';
@@ -38,6 +38,8 @@ export interface ResultadoChamadaServicoSerpro {
  */
 @Injectable()
 export class ChamarServicoSerproComCreditoService {
+  private readonly logger = new Logger(ChamarServicoSerproComCreditoService.name);
+
   constructor(
     @Inject(SERPRO_GATEWAY) private readonly gateway: SerproGatewayPort,
     @Inject(CONSULTAS_SERPRO_REPOSITORIO) private readonly consultasRepositorio: ConsultasSerproRepositorioPort,
@@ -68,6 +70,8 @@ export class ChamarServicoSerproComCreditoService {
         idSistema: params.idSistema,
         idServico: params.idServico,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         dados: params.dados,
         funcionalidade: params.funcionalidade,
         documentoTrial: params.documentoTrial,
@@ -75,8 +79,9 @@ export class ChamarServicoSerproComCreditoService {
       sucesso = resposta.sucesso;
       corpo = resposta.corpo;
       if (!sucesso) codigoErro = `HTTP_${resposta.statusHttp}`;
-    } catch {
+    } catch (erro) {
       codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao chamar SERPRO (${params.idSistema}/${params.idServico}): ${(erro as Error).message}`);
     }
 
     if (!sucesso && !dentroDaCota) {

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModoAcessoSerpro } from '../../empresas/dominio/empresa';
 import { AmbienteSerpro, EnvelopeSerpro, montarEnvelope } from '../dominio/serpro';
 import {
   FuncionalidadeSerpro,
@@ -38,7 +39,7 @@ export class SerproGatewayHttp implements SerproGatewayPort {
       documentoTrial: params.documentoTrial,
     });
 
-    return this.executarComRetryDeAuth(envelope, ambiente, params.funcionalidade ?? 'Consultar');
+    return this.executarComRetryDeAuth(envelope, ambiente, params.funcionalidade ?? 'Consultar', params.empresaId, params.modoAcessoSerpro);
   }
 
   private ambienteConfigurado(): AmbienteSerpro {
@@ -65,9 +66,11 @@ export class SerproGatewayHttp implements SerproGatewayPort {
     envelope: EnvelopeSerpro,
     ambiente: AmbienteSerpro,
     funcionalidade: FuncionalidadeSerpro,
+    empresaId: string,
+    modoAcessoSerpro: ModoAcessoSerpro,
     jaTentouRenovar = false,
   ): Promise<RespostaSerpro> {
-    const token = await this.authService.obterToken(ambiente);
+    const token = await this.authService.obterToken(ambiente, empresaId, modoAcessoSerpro);
     const urlBase = ambiente === 'trial' ? URL_BASE_TRIAL : URL_BASE_PRODUCAO;
 
     const headers: Record<string, string> = {
@@ -86,8 +89,8 @@ export class SerproGatewayHttp implements SerproGatewayPort {
 
     if (resposta.status === 401 && !jaTentouRenovar) {
       this.logger.warn('SERPRO retornou 401 -- reautenticando e tentando novamente uma vez');
-      this.authService.invalidarCache();
-      return this.executarComRetryDeAuth(envelope, ambiente, funcionalidade, true);
+      this.authService.invalidarCache(ambiente, empresaId, modoAcessoSerpro);
+      return this.executarComRetryDeAuth(envelope, ambiente, funcionalidade, empresaId, modoAcessoSerpro, true);
     }
 
     // Nunca logar o corpo bruto aqui (pode conter dado fiscal sensível) -- só status.

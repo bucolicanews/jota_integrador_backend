@@ -61,6 +61,8 @@ export class EmitirCcmeiUseCase {
         idSistema: ID_SISTEMA_CCMEI,
         idServico: ID_SERVICO_EMITIR_CCMEI,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         // Doc oficial diz dados="" (vazio) -- INNOVAMSG63 tinha a mesma instrução e deu
         // HTTP 400 real com string vazia (confirmado contra produção em 2026-12-02);
         // '{}' resolveu lá. Aplicado aqui por analogia, mas NUNCA testado neste serviço

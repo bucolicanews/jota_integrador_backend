@@ -1,3 +1,5 @@
+import { ModoAcessoSerpro } from '../../../empresas/dominio/empresa';
+
 export interface RespostaSerpro {
   sucesso: boolean;
   statusHttp: number;
@@ -19,6 +21,9 @@ export interface ParametrosConsultaSerpro {
   idSistema: string;
   idServico: string;
   contribuinteCnpj: string;
+  /** Resolve qual certificado autentica no SERPRO (ver SerproAuthService.resolverCredencialCertificado) -- sempre a empresa real da chamada, nunca a plataforma. */
+  empresaId: string;
+  modoAcessoSerpro: ModoAcessoSerpro;
   dados?: string;
   /** Só tem efeito em ambiente trial -- ver comentário de `montarEnvelope` (dominio/serpro.ts) sobre por que os cenários de demonstração exigem CNPJs fixos diferentes entre si. */
   documentoTrial?: string;

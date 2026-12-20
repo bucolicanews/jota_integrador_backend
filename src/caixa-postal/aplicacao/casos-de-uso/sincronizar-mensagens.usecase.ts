@@ -92,6 +92,8 @@ export class SincronizarMensagensUseCase {
         idSistema: ID_SISTEMA_CAIXA_POSTAL,
         idServico: ID_SERVICO_LISTA_MENSAGENS,
         contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
         // ponteiroPagina exige exatamente 24 dígitos (confirmado contra produção em
         // 2026-10-21 -- SERPRO rejeitava com "deve ter tamanho igual a 24"; o valor
         // antigo tinha só 14 zeros).
