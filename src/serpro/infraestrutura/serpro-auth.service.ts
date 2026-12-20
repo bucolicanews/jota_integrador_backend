@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
 import * as https from 'node:https';
 import { Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { CERTIFICADOS_REPOSITORIO, CertificadosRepositorioPort } from '../../certificados/aplicacao/portas/certificados-repositorio.port';
 import { CofreCertificadosService } from '../../common/cofre/cofre-certificados.service';
+import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { ModoAcessoSerpro } from '../../empresas/dominio/empresa';
 import { AmbienteSerpro } from '../dominio/serpro';
 
@@ -47,6 +47,7 @@ export class SerproAuthService {
   constructor(
     private readonly config: ConfigService,
     @Inject(CERTIFICADOS_REPOSITORIO) private readonly certificadosRepositorio: CertificadosRepositorioPort,
+    @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
     private readonly cofreCertificados: CofreCertificadosService,
   ) {}
 
@@ -161,13 +162,20 @@ export class SerproAuthService {
       return { pfx: arquivo, passphrase: senha };
     }
 
-    // Modo A (procuração) -- certificado único da Jota, mesmo de sempre.
-    const certificadoPath = this.config.get<string>('SERPRO_CERTIFICADO_PATH');
-    const certificadoSenha = this.config.get<string>('SERPRO_CERTIFICADO_SENHA');
-    if (!certificadoPath || !certificadoSenha) {
-      throw new InternalServerErrorException('Certificado da plataforma (Modo A) não configurado (SERPRO_CERTIFICADO_PATH/SENHA)');
+    // Modo A (procuração) -- certificado único da Jota. Voltou a reusar o mesmo
+    // certificado-do-admin que já funciona pra Modo B (cofre), em vez de um arquivo em
+    // disco via SERPRO_CERTIFICADO_PATH/SENHA (ENOENT recorrente -- volume nunca ficou
+    // persistente de verdade no VPS, confirmado em produção 2026-12-20).
+    const empresaPlataforma = await this.empresasRepositorio.buscarEmpresaInternaDaPlataforma();
+    if (!empresaPlataforma) {
+      throw new InternalServerErrorException('Empresa interna da plataforma não encontrada -- certificado do admin não pode ser resolvido');
     }
-    return { pfx: readFileSync(certificadoPath), passphrase: certificadoSenha };
+    const refs = await this.certificadosRepositorio.buscarRefsAtivoPorEmpresa(empresaPlataforma.id);
+    if (!refs) {
+      throw new InternalServerErrorException('Empresa interna da plataforma sem certificado digital ativo no cofre');
+    }
+    const { arquivo, senha } = await this.cofreCertificados.recuperar(refs.arquivoRef, refs.senhaRef);
+    return { pfx: arquivo, passphrase: senha };
   }
 
   /**
