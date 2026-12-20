@@ -401,8 +401,13 @@ export class SincronizarDasEmpresaUseCase {
       sucesso = resposta.sucesso;
       corpo = resposta.corpo;
       if (!sucesso) codigoErro = `HTTP_${resposta.statusHttp}`;
-    } catch {
+    } catch (erro) {
+      // Antes só gravava 'ERRO_COMUNICACAO' em consultas_serpro sem logar nada -- toda
+      // falha de auth/certificado/rede virava um buraco negro (confirmado em produção
+      // 2026-12-20: sync não gastava crédito nem mostrava erro nenhum, só esse código
+      // genérico na auditoria). Mensagem vai pro log do servidor, nunca pro cliente.
       codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao chamar SERPRO (${params.idSistema}/${params.idServico}): ${(erro as Error).message}`);
     }
 
     if (!sucesso && !dentroDaCota) {
