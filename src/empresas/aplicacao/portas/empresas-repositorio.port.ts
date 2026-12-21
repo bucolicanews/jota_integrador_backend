@@ -91,6 +91,8 @@ export interface EmpresasRepositorioPort {
   criar(dados: DadosNovaEmpresa): Promise<Empresa>;
   buscarPorId(id: string): Promise<Empresa | null>;
   listarPorContador(contadorId: string): Promise<Empresa[]>;
+  /** Todas as empresas do sistema, qualquer tipo/contador -- só SUPER_ADMIN (seletor do Header). */
+  listarTodas(): Promise<Empresa[]>;
   /** A empresa interna do próprio contador (tipo='interna_contador') -- nunca aparece em listarPorContador. */
   buscarEmpresaInternaDoContador(contadorId: string): Promise<Empresa | null>;
   /** A empresa interna da própria Jota (tipo='interna_plataforma') -- workspace fixo da plataforma. */

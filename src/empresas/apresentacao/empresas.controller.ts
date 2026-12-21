@@ -65,19 +65,27 @@ export class EmpresasController {
   // Continua sendo a mesma rota pública `POST /empresas`, só que noutro módulo (Nest roteia
   // por path+método, não por módulo -- não precisa os dois controllers concordarem nisso).
 
+  /**
+   * SUPER_ADMIN sem `contadorId` lista TODAS as empresas do sistema (qualquer contador,
+   * incluindo interna_plataforma) -- seletor de empresa do admin no Header. Com
+   * `contadorId`, filtra igual ao contador (carteira de um só). Contador/operador sempre
+   * usa o próprio vínculo do token, nunca o que vier na query.
+   */
   @Get()
   @Papeis(Papel.SUPER_ADMIN, Papel.CONTADOR_DONO, Papel.OPERADOR_CONTADOR)
   async listar(
     @Query('contadorId') contadorIdConsulta: string | undefined,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<Empresa[]> {
-    const contadorId = usuarioAtual.papel === Papel.SUPER_ADMIN ? contadorIdConsulta : usuarioAtual.contadorId;
-
-    if (!contadorId) {
-      throw new BadRequestException('contadorId é obrigatório (via query, quando plataforma)');
+    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
+      return this.listarEmpresas.executar(contadorIdConsulta ?? null);
     }
 
-    return this.listarEmpresas.executar(contadorId);
+    if (!usuarioAtual.contadorId) {
+      throw new BadRequestException('Usuário sem contadorId vinculado');
+    }
+
+    return this.listarEmpresas.executar(usuarioAtual.contadorId);
   }
 
   /**
