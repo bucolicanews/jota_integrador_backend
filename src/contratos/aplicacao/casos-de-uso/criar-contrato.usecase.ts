@@ -4,8 +4,9 @@ import { renderizarTags } from '../../../common/tags/renderizar-tags';
 import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
 import { CriarContaReceberUseCase } from '../../../contas-a-receber/aplicacao/casos-de-uso/criar-conta-receber.usecase';
 import { gerarParcelas, ModoParcelamento } from '../../../contas-a-receber/dominio/conta-receber';
+import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
-import { resolverTagsAutomaticas } from '../../dominio/contrato';
+import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratoGerado, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
 
 export interface DadosParcelamentoContrato {
@@ -49,6 +50,7 @@ export class CriarContratoUseCase {
     @Inject(CONTRATOS_REPOSITORIO) private readonly repositorio: ContratosRepositorioPort,
     @Inject(CLIENTES_REPOSITORIO) private readonly clientes: ClientesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresas: EmpresasRepositorioPort,
+    @Inject(CONTADORES_REPOSITORIO) private readonly contadores: ContadoresRepositorioPort,
     private readonly criarContaReceber: CriarContaReceberUseCase,
     private readonly auditoria: AuditoriaService,
   ) {}
@@ -72,6 +74,9 @@ export class CriarContratoUseCase {
       throw new BadRequestException('Contrato com valor precisa informar o parcelamento');
     }
 
+    const contadorEmissor = empresa.tipo === 'interna_contador' ? await this.contadores.buscarPorId(empresa.contadorId) : null;
+    const dadosEmpresaTags = resolverDadosEmpresaParaTags(empresa, contadorEmissor);
+
     let nomeContraparte: string;
     let valoresTags: Record<string, string>;
     let configCredora: Awaited<ReturnType<ContratosRepositorioPort['obterConfiguracao']>> = null;
@@ -85,7 +90,7 @@ export class CriarContratoUseCase {
       nomeContraparte = cliente.nome;
       const tagsAutomaticas = resolverTagsAutomaticas(
         cliente,
-        { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
+        dadosEmpresaTags,
         {
           valorTotal: dados.valorTotal,
           quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,
@@ -102,7 +107,7 @@ export class CriarContratoUseCase {
       nomeContraparte = empresaContraparte.razaoSocial;
       const tagsAutomaticas = resolverTagsAutomaticas(
         { nome: empresaContraparte.razaoSocial, razaoSocial: empresaContraparte.razaoSocial, documento: empresaContraparte.cnpj, email: null, telefone: null, endereco: null },
-        { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
+        dadosEmpresaTags,
         {
           valorTotal: dados.valorTotal,
           quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,

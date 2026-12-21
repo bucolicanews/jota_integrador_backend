@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ClientesModule } from '../clientes/clientes.module';
+import { ContadoresModule } from '../contadores/contadores.module';
 import { ContasAReceberModule } from '../contas-a-receber/contas-a-receber.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
@@ -39,7 +40,7 @@ import { StorageContratosService } from './infraestrutura/storage-contratos.serv
 import { StorageMarcaDaguaService } from './infraestrutura/storage-marca-dagua.service';
 
 @Module({
-  imports: [EmpresasModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule],
+  imports: [EmpresasModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule, forwardRef(() => ContadoresModule)],
   controllers: [ContratosController, AssinaturaPublicaController],
   providers: [
     { provide: CONTRATOS_REPOSITORIO, useClass: ContratosRepositorioSupabase },

@@ -71,6 +71,34 @@ export interface DadosEmpresaParaTags {
   cnpj: string;
 }
 
+export interface EmpresaEmissoraParaTags {
+  tipo: 'cliente' | 'interna_contador' | 'interna_plataforma';
+  razaoSocial: string;
+  nomeFantasia: string | null;
+  cnpj: string;
+}
+
+export interface ContadorParaTags {
+  nome: string;
+  cnpjCpf: string;
+}
+
+/**
+ * EMPRESA_RAZAO_SOCIAL/NOME_FANTASIA/CNPJ em contrato/documento societário representam a
+ * identidade legal de quem emite. Quando quem emite é a empresa interna de um contador
+ * (tipo='interna_contador'), essa linha de `empresas` só existe pra testar acesso SERPRO
+ * (campo `cnpj` pode divergir de propósito -- ver docs/ARQUITETURA.md) -- os dados
+ * cadastrais de verdade do escritório (nome, CNPJ) vivem em `contadores`. Pra qualquer
+ * outro tipo (`cliente`/`interna_plataforma`) não existe tabela separada, usa a própria
+ * `empresas`.
+ */
+export function resolverDadosEmpresaParaTags(empresa: EmpresaEmissoraParaTags, contador: ContadorParaTags | null): DadosEmpresaParaTags {
+  if (empresa.tipo === 'interna_contador' && contador) {
+    return { razaoSocial: contador.nome, nomeFantasia: contador.nome, cnpj: contador.cnpjCpf };
+  }
+  return { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj };
+}
+
 export interface DadosFinanceirosParaTags {
   valorTotal: number | null;
   quantidadeParcelas: number | null;

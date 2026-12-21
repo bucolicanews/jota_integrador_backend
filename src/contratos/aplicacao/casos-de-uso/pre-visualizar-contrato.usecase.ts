@@ -1,8 +1,9 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { renderizarTags } from '../../../common/tags/renderizar-tags';
 import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
+import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
-import { resolverTagsAutomaticas } from '../../dominio/contrato';
+import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
 
 export interface DadosPreVisualizarContrato {
@@ -28,6 +29,7 @@ export class PreVisualizarContratoUseCase {
     @Inject(CONTRATOS_REPOSITORIO) private readonly repositorio: ContratosRepositorioPort,
     @Inject(CLIENTES_REPOSITORIO) private readonly clientes: ClientesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresas: EmpresasRepositorioPort,
+    @Inject(CONTADORES_REPOSITORIO) private readonly contadores: ContadoresRepositorioPort,
   ) {}
 
   async executar(dados: DadosPreVisualizarContrato): Promise<ResultadoPreVisualizarContrato> {
@@ -46,9 +48,11 @@ export class PreVisualizarContratoUseCase {
       throw new NotFoundException('Empresa não encontrada');
     }
 
+    const contadorEmissor = empresa.tipo === 'interna_contador' ? await this.contadores.buscarPorId(empresa.contadorId) : null;
+
     const tagsAutomaticas = resolverTagsAutomaticas(
       cliente,
-      { razaoSocial: empresa.razaoSocial, nomeFantasia: empresa.nomeFantasia, cnpj: empresa.cnpj },
+      resolverDadosEmpresaParaTags(empresa, contadorEmissor),
       { valorTotal: dados.valorTotal, quantidadeParcelas: dados.quantidadeParcelas, modo: dados.modo ?? null, primeiroVencimento: dados.primeiroVencimento ?? null },
     );
 

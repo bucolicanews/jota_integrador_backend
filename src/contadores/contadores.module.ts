@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { PagbankModule } from '../common/pagbank/pagbank.module';
 import { ContratosModule } from '../contratos/contratos.module';
 import { EmpresasModule } from '../empresas/empresas.module';
@@ -18,7 +18,7 @@ import { PagbankContaController } from './apresentacao/pagbank-conta.controller'
 import { ContadoresRepositorioSupabase } from './infraestrutura/contadores.repositorio.supabase';
 
 @Module({
-  imports: [EmpresasModule, PlanoDeContasModule, ContratosModule, PagbankModule],
+  imports: [EmpresasModule, PlanoDeContasModule, forwardRef(() => ContratosModule), PagbankModule],
   controllers: [ContadoresController, PagbankContaController],
   providers: [
     { provide: CONTADORES_REPOSITORIO, useClass: ContadoresRepositorioSupabase },
