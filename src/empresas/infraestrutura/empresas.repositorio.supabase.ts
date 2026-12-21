@@ -117,7 +117,12 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     return this.anexarEmailLogin(await this.anexarPlanoAtivo(empresas));
   }
 
-  /** Sem filtro de tipo/contador -- inclui cliente, interna_contador e interna_plataforma de todos os contadores (só pro seletor de empresa do admin, nunca pra Carteira de Empresas de um contador). */
+  /**
+   * Sem filtro de tipo/contador -- inclui cliente, interna_contador e interna_plataforma de
+   * todos os contadores (seletor de empresa do admin no Header, e a tela "Empresas (todas)",
+   * que filtra só tipo='cliente' por conta própria). Mesmo enriquecimento de
+   * listarPorContador (emailLogin/planoNome) -- a tela de admin usa as duas colunas.
+   */
   async listarTodas(): Promise<Empresa[]> {
     const { data, error } = await this.supabase.admin
       .from('empresas')
@@ -128,7 +133,8 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       throw new InternalServerErrorException(`Falha ao listar todas as empresas: ${error.message}`);
     }
 
-    return (data as LinhaEmpresa[]).map((linha) => this.mapear(linha));
+    const empresas = (data as LinhaEmpresa[]).map((linha) => this.mapear(linha));
+    return this.anexarEmailLogin(await this.anexarPlanoAtivo(empresas));
   }
 
   /** Carteira de Empresas mostra o e-mail de login do EMPRESARIO_DONO -- 1 query em lote, não N+1. */
