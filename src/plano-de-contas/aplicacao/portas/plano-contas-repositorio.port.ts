@@ -31,6 +31,7 @@ export interface DadosNovaContaContabil {
   tipoCaixaBanco?: TipoCaixaBanco | null;
   contaAReceber: boolean;
   contaAPagar: boolean;
+  contaFolhaPagamento: boolean;
 }
 
 export interface DadosAtualizacaoContaContabil {

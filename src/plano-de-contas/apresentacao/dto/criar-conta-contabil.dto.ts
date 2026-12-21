@@ -35,4 +35,8 @@ export class CriarContaContabilDto {
   @IsOptional()
   @IsBoolean()
   contaAPagar?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  contaFolhaPagamento?: boolean;
 }

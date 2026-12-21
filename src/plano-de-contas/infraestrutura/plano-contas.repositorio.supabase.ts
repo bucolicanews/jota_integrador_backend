@@ -48,6 +48,7 @@ export class PlanoContasRepositorioSupabase implements PlanoContasRepositorioPor
         tipo_caixa_banco: dados.tipoCaixaBanco ?? null,
         conta_a_receber: dados.contaAReceber,
         conta_a_pagar: dados.contaAPagar,
+        conta_folha_pagamento: dados.contaFolhaPagamento,
       })
       .select(COLUNAS_SELECT)
       .single();

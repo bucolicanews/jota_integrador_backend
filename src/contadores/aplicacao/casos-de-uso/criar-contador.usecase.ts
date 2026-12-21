@@ -73,6 +73,7 @@ export class CriarContadorUseCase {
         contaCaixaBanco: false,
         contaAReceber: conta.codigo === '1.1',
         contaAPagar: conta.codigo === '2.1',
+        contaFolhaPagamento: false,
       });
       contasCriadas[conta.codigo] = criada.id;
     }

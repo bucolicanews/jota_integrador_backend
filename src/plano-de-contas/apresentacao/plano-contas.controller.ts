@@ -84,6 +84,7 @@ export class PlanoContasController {
       tipoCaixaBanco: dto.tipoCaixaBanco ?? null,
       contaAReceber: dto.contaAReceber ?? false,
       contaAPagar: dto.contaAPagar ?? false,
+      contaFolhaPagamento: dto.contaFolhaPagamento ?? false,
     });
   }
 
