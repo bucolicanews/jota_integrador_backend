@@ -17,6 +17,7 @@ export interface LinhaPlanoContaImportada {
   tipoCaixaBanco: TipoCaixaBancoImportado;
   contaAReceber: boolean;
   contaAPagar: boolean;
+  contaFolhaPagamento: boolean;
 }
 
 export interface ResultadoParsePlanoContas {
@@ -117,6 +118,7 @@ export function parsearPlanoContasCsv(linhas: LinhaPlanoContaBruta[]): Resultado
       tipoCaixaBanco: contaCaixaBanco ? (tipoCaixaBanco as 'caixa' | 'banco' | 'outra') : null,
       contaAReceber: normalizarBooleano(linha.ContaAReceber ?? linha.contaAReceber),
       contaAPagar: normalizarBooleano(linha.ContaAPagar ?? linha.contaAPagar),
+      contaFolhaPagamento: normalizarBooleano(linha.ContaFolhaPagamento ?? linha.contaFolhaPagamento),
     });
   });
 
@@ -135,7 +137,7 @@ export function parsearPlanoContasCsv(linhas: LinhaPlanoContaBruta[]): Resultado
   return { linhas: resultado, erros };
 }
 
-const CABECALHO_CSV = ['Codigo', 'Nome', 'Grupo', 'Sintetica', 'CodigoPai', 'ContaCaixaBanco', 'TipoCaixaBanco', 'ContaAReceber', 'ContaAPagar'];
+const CABECALHO_CSV = ['Codigo', 'Nome', 'Grupo', 'Sintetica', 'CodigoPai', 'ContaCaixaBanco', 'TipoCaixaBanco', 'ContaAReceber', 'ContaAPagar', 'ContaFolhaPagamento'];
 
 const RÓTULO_TIPO_CAIXA_BANCO_EXPORT: Record<'caixa' | 'banco' | 'outra', string> = {
   caixa: 'Caixa',
@@ -155,6 +157,7 @@ export function construirCsvPlanoContas(linhas: LinhaPlanoContaImportada[]): str
     TipoCaixaBanco: l.tipoCaixaBanco ? RÓTULO_TIPO_CAIXA_BANCO_EXPORT[l.tipoCaixaBanco] : '',
     ContaAReceber: l.contaAReceber ? 'Sim' : 'Não',
     ContaAPagar: l.contaAPagar ? 'Sim' : 'Não',
+    ContaFolhaPagamento: l.contaFolhaPagamento ? 'Sim' : 'Não',
   }));
   return Papa.unparse({ fields: CABECALHO_CSV, data: dados });
 }

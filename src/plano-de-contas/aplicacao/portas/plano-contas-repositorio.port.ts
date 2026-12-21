@@ -15,7 +15,7 @@ export interface PlanoConta {
   tipoCaixaBanco: TipoCaixaBanco | null;
   contaAReceber: boolean;
   contaAPagar: boolean;
-  /** Entra na soma de "folha de pagamento" do Fator R (CalcularFatorRUseCase) -- nunca setado na criação, só via atualizar(). */
+  /** Entra na soma de "folha de pagamento" do Fator R (CalcularFatorRUseCase) -- na criação manual (CriarContaContabilUseCase) só via atualizar() depois; na semeadura em lote (importarLote) já vem marcado de cara, ver LinhaImportacaoPlanoConta. */
   contaFolhaPagamento: boolean;
   ativa: boolean;
 }
@@ -54,6 +54,7 @@ export interface LinhaImportacaoPlanoConta {
   tipoCaixaBanco: TipoCaixaBanco | null;
   contaAReceber: boolean;
   contaAPagar: boolean;
+  contaFolhaPagamento: boolean;
 }
 
 export interface ResultadoImportacaoPlanoContas {

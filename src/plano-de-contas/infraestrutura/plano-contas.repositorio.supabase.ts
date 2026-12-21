@@ -138,6 +138,7 @@ export class PlanoContasRepositorioSupabase implements PlanoContasRepositorioPor
       tipo_caixa_banco: linha.tipoCaixaBanco ?? null,
       conta_a_receber: linha.contaAReceber,
       conta_a_pagar: linha.contaAPagar,
+      conta_folha_pagamento: linha.contaFolhaPagamento,
       ativa: true,
     }));
 

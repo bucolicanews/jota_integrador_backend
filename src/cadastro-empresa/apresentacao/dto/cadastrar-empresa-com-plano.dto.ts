@@ -3,7 +3,7 @@ import { ModoAcessoSerpro, REGIMES_TRIBUTARIOS, RegimeTributario } from '../../.
 import { ModeloPlanoContas } from '../../../plano-de-contas/dominio/modelos-plano-contas';
 import { CobrancaCadastroEmpresa } from '../../aplicacao/casos-de-uso/cadastrar-empresa-com-plano.usecase';
 
-const MODELOS_PLANO_CONTAS: ModeloPlanoContas[] = ['comercio', 'servico', 'misto', 'terceiro_setor'];
+const MODELOS_PLANO_CONTAS: ModeloPlanoContas[] = ['comercio', 'servico', 'misto', 'terceiro_setor', 'fabrica'];
 
 // `@IsUUID()` rejeita o id sentinela 'Jota Contabilidade' (00000000-0000-0000-0000-000000000001
 // -- dígito de versão '0', fora de 1-5), ver [[feedback_isuuid_rejeita_sentinela]]. Formato

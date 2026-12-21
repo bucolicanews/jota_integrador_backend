@@ -23,6 +23,7 @@ export class ExportarPlanoContasUseCase {
         tipoCaixaBanco: conta.tipoCaixaBanco,
         contaAReceber: conta.contaAReceber,
         contaAPagar: conta.contaAPagar,
+        contaFolhaPagamento: conta.contaFolhaPagamento,
       })),
     );
   }
