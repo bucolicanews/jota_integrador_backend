@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsObject, IsOptional, IsPositive, IsUUID, MinLength, ValidateNested } from 'class-validator';
+import { IsBoolean, IsNumber, IsObject, IsOptional, IsPositive, IsUUID, MinLength, ValidateNested } from 'class-validator';
 import { ParcelamentoContratoDto } from './parcelamento-contrato.dto';
 
 export class CriarContratoDto {
@@ -33,4 +33,14 @@ export class CriarContratoDto {
   @ValidateNested()
   @Type(() => ParcelamentoContratoDto)
   parcelamento?: ParcelamentoContratoDto;
+
+  // Só tem efeito com clienteId + cliente.empresaVinculadaId -- backend ignora em silêncio
+  // nos outros casos (ver obterValorPlanoAtivo em CriarContratoUseCase).
+  @IsOptional()
+  @IsBoolean()
+  incluirValorPlano?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  cobrancaBloqueioAutomatico?: boolean;
 }

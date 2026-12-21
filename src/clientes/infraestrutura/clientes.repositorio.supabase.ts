@@ -18,9 +18,10 @@ interface Linha {
   cidade: string | null;
   estado: string | null;
   ativo: boolean;
+  empresa_vinculada_id: string | null;
 }
 
-const COLUNAS = 'id, empresa_id, nome, razao_social, documento, email, telefone, cep, endereco, numero, complemento, bairro, cidade, estado, ativo';
+const COLUNAS = 'id, empresa_id, nome, razao_social, documento, email, telefone, cep, endereco, numero, complemento, bairro, cidade, estado, ativo, empresa_vinculada_id';
 
 @Injectable()
 export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
@@ -43,6 +44,7 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
         bairro: dados.bairro ?? null,
         cidade: dados.cidade ?? null,
         estado: dados.estado ?? null,
+        empresa_vinculada_id: dados.empresaVinculadaId ?? null,
       })
       .select(COLUNAS)
       .single();
@@ -89,6 +91,7 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
     if (dados.bairro !== undefined) campos.bairro = dados.bairro;
     if (dados.cidade !== undefined) campos.cidade = dados.cidade;
     if (dados.estado !== undefined) campos.estado = dados.estado;
+    if (dados.empresaVinculadaId !== undefined) campos.empresa_vinculada_id = dados.empresaVinculadaId;
 
     const { error } = await this.supabase.admin.from('clientes').update(campos).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao atualizar cliente: ${error.message}`);
@@ -116,6 +119,7 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
       cidade: linha.cidade,
       estado: linha.estado,
       ativo: linha.ativo,
+      empresaVinculadaId: linha.empresa_vinculada_id,
     };
   }
 }

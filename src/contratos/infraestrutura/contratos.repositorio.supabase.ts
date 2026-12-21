@@ -85,6 +85,9 @@ interface LinhaContrato {
   criado_por: string;
   criado_em: string;
   atualizado_em: string;
+  incluir_valor_plano: boolean;
+  cobranca_bloqueio_automatico: boolean;
+  aviso_inadimplencia_enviado_em: string | null;
 }
 
 interface LinhaAditivo {
@@ -105,7 +108,7 @@ const COLUNAS_TAG = 'id, empresa_id, nome_tag, descricao';
 const COLUNAS_CONFIGURACAO =
   'empresa_id, conta_patrimonial_receber_id, conta_resultado_receita_id, conta_patrimonial_pagar_id, conta_resultado_despesa_id, url_base_assinatura';
 const COLUNAS_CONTRATO =
-  'id, empresa_id, modelo_id, cliente_id, empresa_contraparte_id, titulo, status, valores_tags, conteudo_renderizado, valor_total, conta_receber_id, conta_pagar_id, token_assinatura, assinatura_nome, assinatura_selfie_ref, assinado_em, criado_por, criado_em, atualizado_em';
+  'id, empresa_id, modelo_id, cliente_id, empresa_contraparte_id, titulo, status, valores_tags, conteudo_renderizado, valor_total, conta_receber_id, conta_pagar_id, token_assinatura, assinatura_nome, assinatura_selfie_ref, assinado_em, criado_por, criado_em, atualizado_em, incluir_valor_plano, cobranca_bloqueio_automatico, aviso_inadimplencia_enviado_em';
 const COLUNAS_ADITIVO =
   'id, contrato_id, descricao, valor_total_novo, numero_parcelas_novo, conta_receber_anterior_id, conta_receber_nova_id, criado_por, criado_em';
 
@@ -284,6 +287,8 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
         conta_receber_id: dados.contaReceberId,
         conta_pagar_id: dados.contaPagarId,
         criado_por: dados.criadoPor,
+        incluir_valor_plano: dados.incluirValorPlano,
+        cobranca_bloqueio_automatico: dados.cobrancaBloqueioAutomatico,
       })
       .select(COLUNAS_CONTRATO)
       .single();
@@ -296,6 +301,17 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     if (filtro?.status) query = query.eq('status', filtro.status);
     const { data, error } = await query;
     if (error) throw new InternalServerErrorException(`Falha ao listar contratos: ${error.message}`);
+    return (data as LinhaContrato[]).map((linha) => this.mapearContrato(linha));
+  }
+
+  async listarComBloqueioAutomaticoAtivo(): Promise<ContratoGerado[]> {
+    const { data, error } = await this.supabase.admin
+      .from('contratos_gerados')
+      .select(COLUNAS_CONTRATO)
+      .eq('cobranca_bloqueio_automatico', true)
+      .not('cliente_id', 'is', null)
+      .not('status', 'in', '(cancelado,bloqueado)');
+    if (error) throw new InternalServerErrorException(`Falha ao listar contratos com bloqueio automático: ${error.message}`);
     return (data as LinhaContrato[]).map((linha) => this.mapearContrato(linha));
   }
 
@@ -319,6 +335,7 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     if (dados.valorTotal !== undefined) campos.valor_total = dados.valorTotal;
     if (dados.contaReceberId !== undefined) campos.conta_receber_id = dados.contaReceberId;
     if (dados.contaPagarId !== undefined) campos.conta_pagar_id = dados.contaPagarId;
+    if (dados.avisoInadimplenciaEnviadoEm !== undefined) campos.aviso_inadimplencia_enviado_em = dados.avisoInadimplenciaEnviadoEm;
 
     const { error } = await this.supabase.admin.from('contratos_gerados').update(campos).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao atualizar contrato: ${error.message}`);
@@ -476,6 +493,9 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
       criadoPor: linha.criado_por,
       criadoEm: linha.criado_em,
       atualizadoEm: linha.atualizado_em,
+      incluirValorPlano: linha.incluir_valor_plano,
+      cobrancaBloqueioAutomatico: linha.cobranca_bloqueio_automatico,
+      avisoInadimplenciaEnviadoEm: linha.aviso_inadimplencia_enviado_em,
     };
   }
 

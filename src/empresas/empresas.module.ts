@@ -46,6 +46,8 @@ import { EmpresasRepositorioSupabase } from './infraestrutura/empresas.repositor
   // também exportado -- ListarUsuariosUseCase reusa ele pra resolver a carteira do contador.
   // CriarEmpresaUseCase exportado -- CadastroEmpresaModule reusa ele como primeiro passo
   // do orquestrador (empresa+plano+login), sem duplicar a lógica de criação aqui.
-  exports: [EMPRESAS_REPOSITORIO, ListarEmpresasUseCase, CriarEmpresaUseCase],
+  // BloquearEmpresaUseCase exportado pro ContratosInadimplenciaCron (contratos/) bloquear a
+  // empresa vinculada ao cliente quando a cobrança/plano fica em atraso.
+  exports: [EMPRESAS_REPOSITORIO, ListarEmpresasUseCase, CriarEmpresaUseCase, BloquearEmpresaUseCase],
 })
 export class EmpresasModule {}

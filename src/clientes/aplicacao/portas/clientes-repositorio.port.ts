@@ -14,6 +14,8 @@ export interface Cliente {
   cidade: string | null;
   estado: string | null;
   ativo: boolean;
+  /** Empresa-tenant com a mesma identidade deste cliente (gravado por "Promover a empresa"/"Virar cliente") -- null se nunca virou tenant. */
+  empresaVinculadaId: string | null;
 }
 
 export interface DadosCliente {
@@ -30,6 +32,7 @@ export interface DadosCliente {
   bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
+  empresaVinculadaId?: string | null;
 }
 
 export interface ClientesRepositorioPort {

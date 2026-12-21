@@ -1,13 +1,14 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditoriaService } from '../../../common/auditoria/auditoria.service';
 import { renderizarTags } from '../../../common/tags/renderizar-tags';
-import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
+import { CLIENTES_REPOSITORIO, Cliente, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
 import { CriarContaReceberUseCase } from '../../../contas-a-receber/aplicacao/casos-de-uso/criar-conta-receber.usecase';
 import { gerarParcelas, ModoParcelamento } from '../../../contas-a-receber/dominio/conta-receber';
 import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratoGerado, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
+import { ObterValorPlanoAtivoService } from './obter-valor-plano-ativo.service';
 
 export interface DadosParcelamentoContrato {
   modo: ModoParcelamento;
@@ -26,6 +27,10 @@ export interface DadosCriarContrato {
   valorTotal: number | null;
   parcelamento: DadosParcelamentoContrato | null; // obrigatório quando valorTotal != null
   criadoPor: string;
+  /** Soma o preço do plano ativo da empresa vinculada ao cliente (clientes.empresa_vinculada_id) no valorTotal -- cobrança única. Ignorado sem clienteId ou sem empresa vinculada. */
+  incluirValorPlano: boolean;
+  /** Opt-in: cron de inadimplência (contratos-inadimplencia.cron.ts) avisa e bloqueia a empresa vinculada se a cobrança atrasar. Só tem efeito com clienteId + empresa vinculada. */
+  cobrancaBloqueioAutomatico: boolean;
 }
 
 /**
@@ -51,6 +56,7 @@ export class CriarContratoUseCase {
     @Inject(CLIENTES_REPOSITORIO) private readonly clientes: ClientesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresas: EmpresasRepositorioPort,
     @Inject(CONTADORES_REPOSITORIO) private readonly contadores: ContadoresRepositorioPort,
+    private readonly obterValorPlanoAtivo: ObterValorPlanoAtivoService,
     private readonly criarContaReceber: CriarContaReceberUseCase,
     private readonly auditoria: AuditoriaService,
   ) {}
@@ -70,7 +76,21 @@ export class CriarContratoUseCase {
       throw new NotFoundException('Empresa não encontrada');
     }
 
-    if (dados.valorTotal != null && dados.valorTotal > 0 && !dados.parcelamento) {
+    // Resolvido aqui (e não dentro do `if (dados.clienteId)` mais abaixo) porque
+    // valorTotalEfetivo precisa existir ANTES da checagem de parcelamento obrigatório.
+    let cliente: Cliente | null = null;
+    if (dados.clienteId) {
+      cliente = await this.clientes.obterPorId(dados.clienteId);
+      if (!cliente || cliente.empresaId !== dados.empresaId) {
+        throw new NotFoundException('Cliente não encontrado');
+      }
+    }
+
+    const valorPlanoIncluido =
+      dados.incluirValorPlano && cliente?.empresaVinculadaId ? await this.obterValorPlanoAtivo.executar(cliente.empresaVinculadaId) : 0;
+    const valorTotalEfetivo = dados.valorTotal != null || valorPlanoIncluido > 0 ? (dados.valorTotal ?? 0) + valorPlanoIncluido : null;
+
+    if (valorTotalEfetivo != null && valorTotalEfetivo > 0 && !dados.parcelamento) {
       throw new BadRequestException('Contrato com valor precisa informar o parcelamento');
     }
 
@@ -82,17 +102,13 @@ export class CriarContratoUseCase {
     let configCredora: Awaited<ReturnType<ContratosRepositorioPort['obterConfiguracao']>> = null;
     let configDevedora: Awaited<ReturnType<ContratosRepositorioPort['obterConfiguracao']>> = null;
 
-    if (dados.clienteId) {
-      const cliente = await this.clientes.obterPorId(dados.clienteId);
-      if (!cliente || cliente.empresaId !== dados.empresaId) {
-        throw new NotFoundException('Cliente não encontrado');
-      }
+    if (cliente) {
       nomeContraparte = cliente.nome;
       const tagsAutomaticas = resolverTagsAutomaticas(
         cliente,
         dadosEmpresaTags,
         {
-          valorTotal: dados.valorTotal,
+          valorTotal: valorTotalEfetivo,
           quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,
           modo: dados.parcelamento?.modo ?? null,
           primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
@@ -109,7 +125,7 @@ export class CriarContratoUseCase {
         { nome: empresaContraparte.razaoSocial, razaoSocial: empresaContraparte.razaoSocial, documento: empresaContraparte.cnpj, email: null, telefone: null, endereco: null },
         dadosEmpresaTags,
         {
-          valorTotal: dados.valorTotal,
+          valorTotal: valorTotalEfetivo,
           quantidadeParcelas: dados.parcelamento?.quantidadeParcelas ?? null,
           modo: dados.parcelamento?.modo ?? null,
           primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
@@ -120,8 +136,8 @@ export class CriarContratoUseCase {
 
     // Valida a configuração financeira ANTES de criar o contrato -- não faz sentido
     // nascer um contrato "com valor" que nunca vai conseguir gerar a cobrança.
-    if (dados.valorTotal != null && dados.valorTotal > 0 && dados.parcelamento) {
-      if (dados.clienteId) {
+    if (valorTotalEfetivo != null && valorTotalEfetivo > 0 && dados.parcelamento) {
+      if (cliente) {
         configCredora = await this.repositorio.obterConfiguracao(dados.empresaId);
         if (!configCredora?.contaPatrimonialReceberId || !configCredora.contaResultadoReceitaId) {
           throw new BadRequestException('Configure as contas contábeis de contratos (empresas/:empresaId/contratos/configuracao) antes de gerar um contrato com valor');
@@ -151,16 +167,18 @@ export class CriarContratoUseCase {
       titulo: dados.titulo,
       valoresTags,
       conteudoRenderizado,
-      valorTotal: dados.valorTotal,
+      valorTotal: valorTotalEfetivo,
       contaReceberId: null,
       contaPagarId: null,
       criadoPor: dados.criadoPor,
+      incluirValorPlano: valorPlanoIncluido > 0,
+      cobrancaBloqueioAutomatico: dados.cobrancaBloqueioAutomatico,
     });
 
     let contaReceberId: string | null = null;
     let contaPagarId: string | null = null;
 
-    if (dados.valorTotal != null && dados.valorTotal > 0 && dados.parcelamento) {
+    if (valorTotalEfetivo != null && valorTotalEfetivo > 0 && dados.parcelamento) {
       if (dados.clienteId) {
         contaReceberId = await this.criarContaReceber.executar({
           empresaId: dados.empresaId,
@@ -172,7 +190,7 @@ export class CriarContratoUseCase {
           dataEmissao: new Date().toISOString().slice(0, 10),
           criadoPor: dados.criadoPor,
           modo: dados.parcelamento.modo,
-          valor: dados.valorTotal,
+          valor: valorTotalEfetivo,
           quantidadeParcelas: dados.parcelamento.quantidadeParcelas,
           primeiroVencimento: dados.parcelamento.primeiroVencimento,
           intervaloDias: dados.parcelamento.intervaloDias,
@@ -180,7 +198,7 @@ export class CriarContratoUseCase {
       } else {
         const parcelasGeradas = gerarParcelas(
           dados.parcelamento.modo,
-          dados.valorTotal,
+          valorTotalEfetivo,
           dados.parcelamento.quantidadeParcelas,
           dados.parcelamento.primeiroVencimento,
           dados.parcelamento.intervaloDias,
@@ -213,7 +231,7 @@ export class CriarContratoUseCase {
       empresaId: dados.empresaId,
       acao: 'CRIAR_CONTRATO',
       recurso: `contratos:${contrato.id}`,
-      dadosNovos: { clienteId: dados.clienteId, empresaContraparteId: dados.empresaContraparteId, titulo: dados.titulo, valorTotal: dados.valorTotal, contaReceberId, contaPagarId },
+      dadosNovos: { clienteId: dados.clienteId, empresaContraparteId: dados.empresaContraparteId, titulo: dados.titulo, valorTotal: valorTotalEfetivo, contaReceberId, contaPagarId },
     });
 
     return { ...contrato, contaReceberId, contaPagarId };

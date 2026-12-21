@@ -73,5 +73,8 @@ import { TarefasRepositorioSupabase } from './infraestrutura/tarefas.repositorio
     RemoverMembroEquipeUseCase,
     ListarEquipeTarefaUseCase,
   ],
+  // NOTIFICACOES_REPOSITORIO exportado pro AvisoInadimplenciaService (contratos/) reaproveitar
+  // o mesmo sino do Header em vez de duplicar um sistema de notificação in-app.
+  exports: [NOTIFICACOES_REPOSITORIO],
 })
 export class TarefasModule {}

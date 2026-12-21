@@ -2,6 +2,7 @@ import { CallHandler, ExecutionContext, ForbiddenException, Inject, Injectable, 
 import { Observable } from 'rxjs';
 import { Papel } from '../../../auth/dominio/papel';
 import { RequisicaoAutenticada } from '../../../auth/apresentacao/tipos/requisicao-autenticada';
+import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { ASSINATURAS_REPOSITORIO, AssinaturasRepositorioPort } from '../../aplicacao/portas/assinaturas-repositorio.port';
 
 const PAPEIS_EMPRESA: Papel[] = [Papel.EMPRESARIO_DONO, Papel.OPERADOR_EMPRESA];
@@ -32,11 +33,19 @@ const PAPEIS_EMPRESA: Papel[] = [Papel.EMPRESARIO_DONO, Papel.OPERADOR_EMPRESA];
  * ver/pagar a própria cobrança pendente (ex: cadastro feito com "cliente paga depois").
  * Bloquear isso também viraria um beco sem saída: sem assinatura ativa, mas também sem
  * conseguir chegar na tela que ativaria uma.
+ *
+ * Checa TAMBÉM `empresas.bloqueado` (2026-12-21) -- até aqui essa coluna só gravava
+ * motivo/data/quem bloqueou (`BloquearEmpresaUseCase`), mas nenhum guard/interceptor lia
+ * ela pra negar acesso de verdade: o botão "Bloquear" no admin era puramente cosmético pra
+ * API. Mesma exceção de `/assinatura/...` -- bloqueio manual não desbloqueia sozinho
+ * pagando (só `DesbloquearEmpresaUseCase`, ação do contador/admin), mas não faz sentido
+ * impedir a empresa de enxergar/pagar a própria cobrança enquanto isso não acontece.
  */
 @Injectable()
 export class AssinaturaAtivaInterceptor implements NestInterceptor {
   constructor(
     @Inject(ASSINATURAS_REPOSITORIO) private readonly assinaturasRepositorio: AssinaturasRepositorioPort,
+    @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
   ) {}
 
   async intercept(context: ExecutionContext, next: CallHandler): Promise<Observable<unknown>> {
@@ -57,6 +66,11 @@ export class AssinaturaAtivaInterceptor implements NestInterceptor {
     if (segmentos[2] === 'assinatura') {
       // Ver comentário da classe -- ela precisa conseguir chegar aqui mesmo bloqueada.
       return next.handle();
+    }
+
+    const empresa = await this.empresasRepositorio.buscarPorId(empresaId);
+    if (empresa?.bloqueado) {
+      throw new ForbiddenException('Sua empresa está bloqueada -- contate seu contador pra liberar o acesso.');
     }
 
     const assinatura = await this.assinaturasRepositorio.buscarAtivaPorEmpresa(empresaId);

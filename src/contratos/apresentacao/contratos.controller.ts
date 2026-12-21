@@ -272,6 +272,7 @@ export class ContratosController {
       quantidadeParcelas: dto.quantidadeParcelas ?? null,
       modo: dto.modo ?? null,
       primeiroVencimento: dto.primeiroVencimento ?? null,
+      incluirValorPlano: dto.incluirValorPlano ?? false,
     });
   }
 
@@ -306,6 +307,8 @@ export class ContratosController {
       valorTotal: dto.valorTotal ?? null,
       parcelamento: dto.parcelamento ?? null,
       criadoPor: usuarioAtual.id,
+      incluirValorPlano: dto.incluirValorPlano ?? false,
+      cobrancaBloqueioAutomatico: dto.cobrancaBloqueioAutomatico ?? false,
     });
   }
 

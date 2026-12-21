@@ -1,12 +1,18 @@
 import { forwardRef, Module } from '@nestjs/common';
+import { AssinaturasModule } from '../assinaturas/assinaturas.module';
 import { ClientesModule } from '../clientes/clientes.module';
 import { ContadoresModule } from '../contadores/contadores.module';
 import { ContasAReceberModule } from '../contas-a-receber/contas-a-receber.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
 import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
+import { PlanosModule } from '../planos/planos.module';
+import { PlanosRevendaCreditosModule } from '../planos-revenda-creditos/planos-revenda-creditos.module';
+import { TarefasModule } from '../tarefas/tarefas.module';
 import { AssinarContratoPublicoUseCase } from './aplicacao/casos-de-uso/assinar-contrato-publico.usecase';
 import { AtualizarBlocoContratoUseCase } from './aplicacao/casos-de-uso/atualizar-bloco-contrato.usecase';
+import { AvisoInadimplenciaService } from './aplicacao/casos-de-uso/aviso-inadimplencia.service';
+import { ContratosInadimplenciaCron } from './infraestrutura/contratos-inadimplencia.cron';
 import { AtualizarContratoUseCase } from './aplicacao/casos-de-uso/atualizar-contrato.usecase';
 import { AtualizarMarcaDaguaModeloUseCase } from './aplicacao/casos-de-uso/atualizar-marca-dagua-modelo.usecase';
 import { AtualizarModeloContratoUseCase } from './aplicacao/casos-de-uso/atualizar-modelo-contrato.usecase';
@@ -23,6 +29,7 @@ import { GerarLinkAssinaturaUseCase } from './aplicacao/casos-de-uso/gerar-link-
 import { ListarContratosUseCase } from './aplicacao/casos-de-uso/listar-contratos.usecase';
 import { ListarModelosContratoUseCase } from './aplicacao/casos-de-uso/listar-modelos-contrato.usecase';
 import { ObterCatalogoTagsUseCase } from './aplicacao/casos-de-uso/obter-catalogo-tags.usecase';
+import { ObterValorPlanoAtivoService } from './aplicacao/casos-de-uso/obter-valor-plano-ativo.service';
 import { ObterConfiguracaoContratosUseCase } from './aplicacao/casos-de-uso/obter-configuracao-contratos.usecase';
 import { ObterContratoPublicoUseCase } from './aplicacao/casos-de-uso/obter-contrato-publico.usecase';
 import { ObterContratoUseCase } from './aplicacao/casos-de-uso/obter-contrato.usecase';
@@ -40,12 +47,25 @@ import { StorageContratosService } from './infraestrutura/storage-contratos.serv
 import { StorageMarcaDaguaService } from './infraestrutura/storage-marca-dagua.service';
 
 @Module({
-  imports: [EmpresasModule, ClientesModule, ContasAReceberModule, PlanoDeContasModule, LancamentosContabeisModule, forwardRef(() => ContadoresModule)],
+  imports: [
+    EmpresasModule,
+    ClientesModule,
+    ContasAReceberModule,
+    PlanoDeContasModule,
+    LancamentosContabeisModule,
+    PlanosModule,
+    PlanosRevendaCreditosModule,
+    TarefasModule,
+    forwardRef(() => ContadoresModule),
+    forwardRef(() => AssinaturasModule),
+  ],
   controllers: [ContratosController, AssinaturaPublicaController],
   providers: [
     { provide: CONTRATOS_REPOSITORIO, useClass: ContratosRepositorioSupabase },
     StorageContratosService,
     StorageMarcaDaguaService,
+    AvisoInadimplenciaService,
+    ContratosInadimplenciaCron,
     CriarModeloContratoUseCase,
     ListarModelosContratoUseCase,
     ObterModeloContratoUseCase,
@@ -57,6 +77,7 @@ import { StorageMarcaDaguaService } from './infraestrutura/storage-marca-dagua.s
     AtualizarBlocoContratoUseCase,
     ExcluirBlocoContratoUseCase,
     ObterCatalogoTagsUseCase,
+    ObterValorPlanoAtivoService,
     ObterConfiguracaoContratosUseCase,
     SalvarConfiguracaoContratosUseCase,
     PreVisualizarContratoUseCase,

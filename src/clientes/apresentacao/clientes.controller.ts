@@ -47,6 +47,12 @@ export class ClientesController {
   ): Promise<Cliente> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseDeContador(usuarioAtual, empresa);
+    if (dto.empresaVinculadaId) {
+      // "Virar cliente" só pode linkar uma empresa que o próprio contador (ou plataforma)
+      // já tem autoridade -- nunca confia no id vindo do client sem reconfirmar posse.
+      const empresaVinculada = await this.buscarEmpresaOuFalhar(dto.empresaVinculadaId);
+      this.exigirPosseDeContador(usuarioAtual, empresaVinculada);
+    }
     return this.criarCliente.executar({ empresaId, ...dto });
   }
 

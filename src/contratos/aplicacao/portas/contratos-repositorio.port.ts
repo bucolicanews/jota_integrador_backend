@@ -89,6 +89,12 @@ export interface ContratoGerado {
   criadoPor: string;
   criadoEm: string;
   atualizadoEm: string;
+  /** valorTotal já inclui o preço do plano da empresa vinculada ao cliente -- cobrança única. */
+  incluirValorPlano: boolean;
+  /** Opt-in: cron de inadimplência avisa e bloqueia a empresa vinculada ao cliente se a cobrança atrasar. */
+  cobrancaBloqueioAutomatico: boolean;
+  /** Null = nunca avisado (ou já quitado/renegociado desde o último aviso). */
+  avisoInadimplenciaEnviadoEm: string | null;
 }
 
 export interface DadosNovoContrato {
@@ -103,6 +109,8 @@ export interface DadosNovoContrato {
   contaReceberId: string | null;
   contaPagarId: string | null;
   criadoPor: string;
+  incluirValorPlano: boolean;
+  cobrancaBloqueioAutomatico: boolean;
 }
 
 export interface DadosAtualizarContrato {
@@ -114,6 +122,9 @@ export interface DadosAtualizarContrato {
   valorTotal?: number | null;
   contaReceberId?: string | null;
   contaPagarId?: string | null;
+  // Só usado por ContratosInadimplenciaCron -- null "reseta" o aviso (ex: cliente quitou e
+  // voltou a atrasar depois, precisa poder avisar de novo).
+  avisoInadimplenciaEnviadoEm?: string | null;
 }
 
 /** Parâmetros de emitir_cobranca_interna (migration 20260912000002) -- gera receber(credora)+pagar(devedora) numa transação só. */
@@ -202,6 +213,8 @@ export interface ContratosRepositorioPort {
 
   criarContrato(dados: DadosNovoContrato): Promise<ContratoGerado>;
   listarContratosPorEmpresa(empresaId: string, filtro?: FiltroContratos): Promise<ContratoGerado[]>;
+  /** Cross-empresa, só pra ContratosInadimplenciaCron -- nunca exposto via controller (contratos de qualquer empresa, não só uma). */
+  listarComBloqueioAutomaticoAtivo(): Promise<ContratoGerado[]>;
   obterContratoPorId(id: string): Promise<ContratoGerado | null>;
   obterContratoPorToken(token: string): Promise<ContratoGerado | null>;
   atualizarContrato(id: string, dados: DadosAtualizarContrato): Promise<void>;

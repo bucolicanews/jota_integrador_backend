@@ -69,4 +69,9 @@ export class CadastrarEmpresaComPlanoDto {
 
   @IsEmail()
   clienteEmail!: string;
+
+  // "Promover a empresa" (Clientes.tsx) -- posse revalidada no usecase, nunca confiada aqui.
+  @IsOptional()
+  @IsUUID()
+  clienteOrigemId?: string;
 }

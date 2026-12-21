@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsISO8601, IsNumber, IsObject, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsISO8601, IsNumber, IsObject, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
 
 export class PreVisualizarContratoDto {
   @IsUUID()
@@ -27,4 +27,8 @@ export class PreVisualizarContratoDto {
   @IsOptional()
   @IsISO8601()
   primeiroVencimento?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  incluirValorPlano?: boolean;
 }

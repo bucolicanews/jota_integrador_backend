@@ -45,6 +45,7 @@ export class CadastroEmpresaController {
       clienteNome: dto.clienteNome,
       clienteEmail: dto.clienteEmail,
       chamadorEhPlataforma: ehPapelDePlataforma(usuarioAtual.escopo),
+      clienteOrigemId: dto.clienteOrigemId ?? null,
     });
   }
 }

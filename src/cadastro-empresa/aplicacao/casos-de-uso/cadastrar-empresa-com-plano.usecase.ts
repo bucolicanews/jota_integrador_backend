@@ -1,12 +1,13 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { AtivarAssinaturaManualUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/ativar-assinatura-manual.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
 import { Assinatura } from '../../../assinaturas/aplicacao/portas/assinaturas-repositorio.port';
 import { CriarUsuarioUseCase, ResultadoCriarUsuario } from '../../../auth/aplicacao/casos-de-uso/criar-usuario.usecase';
 import { USUARIOS_REPOSITORIO, UsuariosRepositorioPort } from '../../../auth/aplicacao/portas/usuarios-repositorio.port';
 import { Papel } from '../../../auth/dominio/papel';
+import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
 import { CriarEmpresaUseCase } from '../../../empresas/aplicacao/casos-de-uso/criar-empresa.usecase';
-import { Empresa } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { EMPRESAS_REPOSITORIO, Empresa, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { ModoAcessoSerpro, RegimeTributario } from '../../../empresas/dominio/empresa';
 import { ModeloPlanoContas } from '../../../plano-de-contas/dominio/modelos-plano-contas';
 import { SemearPlanoContasUseCase } from '../../../plano-de-contas/aplicacao/casos-de-uso/semear-plano-contas.usecase';
@@ -33,6 +34,8 @@ export interface EntradaCadastrarEmpresaComPlano {
   clienteEmail: string;
   /** Derivado server-side do papel do usuário autenticado -- nunca aceito do client. */
   chamadorEhPlataforma: boolean;
+  /** "Promover a empresa" (Clientes.tsx) -- grava clientes.empresa_vinculada_id no cliente de origem depois de criar a empresa. Posse revalidada aqui (cliente precisa pertencer ao mesmo contador), nunca confiada do client. */
+  clienteOrigemId?: string | null;
 }
 
 export interface ResultadoCadastrarEmpresaComPlano {
@@ -62,6 +65,8 @@ export interface ResultadoCadastrarEmpresaComPlano {
  */
 @Injectable()
 export class CadastrarEmpresaComPlanoUseCase {
+  private readonly logger = new Logger(CadastrarEmpresaComPlanoUseCase.name);
+
   constructor(
     private readonly criarEmpresa: CriarEmpresaUseCase,
     private readonly ativarManual: AtivarAssinaturaManualUseCase,
@@ -69,6 +74,8 @@ export class CadastrarEmpresaComPlanoUseCase {
     private readonly criarUsuario: CriarUsuarioUseCase,
     private readonly semearPlanoContas: SemearPlanoContasUseCase,
     @Inject(USUARIOS_REPOSITORIO) private readonly usuariosRepositorio: UsuariosRepositorioPort,
+    @Inject(CLIENTES_REPOSITORIO) private readonly clientesRepositorio: ClientesRepositorioPort,
+    @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
   ) {}
 
   async executar(dados: EntradaCadastrarEmpresaComPlano): Promise<ResultadoCadastrarEmpresaComPlano> {
@@ -124,6 +131,26 @@ export class CadastrarEmpresaComPlanoUseCase {
       });
     }
 
+    if (dados.clienteOrigemId) {
+      await this.vincularClienteOrigem(dados.clienteOrigemId, dados.contadorId, empresa.id);
+    }
+
     return { empresa, assinatura, pagamento, usuario };
+  }
+
+  /** Melhor-esforço: nunca derruba a criação da empresa (já concluída nesse ponto) por causa do vínculo cosmético. */
+  private async vincularClienteOrigem(clienteOrigemId: string, contadorId: string, empresaCriadaId: string): Promise<void> {
+    try {
+      const cliente = await this.clientesRepositorio.obterPorId(clienteOrigemId);
+      if (!cliente) return;
+      const empresaDoCliente = await this.empresasRepositorio.buscarPorId(cliente.empresaId);
+      if (!empresaDoCliente || empresaDoCliente.contadorId !== contadorId) {
+        this.logger.warn(`Cliente ${clienteOrigemId} não pertence ao contador ${contadorId} -- vínculo com a empresa promovida ignorado`);
+        return;
+      }
+      await this.clientesRepositorio.atualizar(clienteOrigemId, { empresaVinculadaId: empresaCriadaId });
+    } catch (erro) {
+      this.logger.error(`Falha ao gravar vínculo cliente->empresa promovida: ${(erro as Error).message}`);
+    }
   }
 }

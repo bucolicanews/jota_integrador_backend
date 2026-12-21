@@ -5,6 +5,7 @@ import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../cont
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
+import { ObterValorPlanoAtivoService } from './obter-valor-plano-ativo.service';
 
 export interface DadosPreVisualizarContrato {
   empresaId: string;
@@ -15,6 +16,7 @@ export interface DadosPreVisualizarContrato {
   quantidadeParcelas: number | null;
   modo?: 'unico' | 'parcelar' | 'repetir' | null;
   primeiroVencimento?: string | null;
+  incluirValorPlano?: boolean;
 }
 
 export interface ResultadoPreVisualizarContrato {
@@ -30,6 +32,7 @@ export class PreVisualizarContratoUseCase {
     @Inject(CLIENTES_REPOSITORIO) private readonly clientes: ClientesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresas: EmpresasRepositorioPort,
     @Inject(CONTADORES_REPOSITORIO) private readonly contadores: ContadoresRepositorioPort,
+    private readonly obterValorPlanoAtivo: ObterValorPlanoAtivoService,
   ) {}
 
   async executar(dados: DadosPreVisualizarContrato): Promise<ResultadoPreVisualizarContrato> {
@@ -48,12 +51,18 @@ export class PreVisualizarContratoUseCase {
       throw new NotFoundException('Empresa não encontrada');
     }
 
+    // Mesmo cálculo de CriarContratoUseCase -- preview nunca pode mostrar um valor
+    // diferente do que vai ser gravado de verdade ao confirmar.
+    const valorPlanoIncluido =
+      dados.incluirValorPlano && cliente.empresaVinculadaId ? await this.obterValorPlanoAtivo.executar(cliente.empresaVinculadaId) : 0;
+    const valorTotalEfetivo = dados.valorTotal != null || valorPlanoIncluido > 0 ? (dados.valorTotal ?? 0) + valorPlanoIncluido : null;
+
     const contadorEmissor = empresa.tipo === 'interna_contador' ? await this.contadores.buscarPorId(empresa.contadorId) : null;
 
     const tagsAutomaticas = resolverTagsAutomaticas(
       cliente,
       resolverDadosEmpresaParaTags(empresa, contadorEmissor),
-      { valorTotal: dados.valorTotal, quantidadeParcelas: dados.quantidadeParcelas, modo: dados.modo ?? null, primeiroVencimento: dados.primeiroVencimento ?? null },
+      { valorTotal: valorTotalEfetivo, quantidadeParcelas: dados.quantidadeParcelas, modo: dados.modo ?? null, primeiroVencimento: dados.primeiroVencimento ?? null },
     );
 
     // Tag automática sempre vence uma manual de mesmo nome -- ver comentário em resolverTagsAutomaticas.

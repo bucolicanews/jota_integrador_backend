@@ -120,6 +120,8 @@ export class ProcessarWebhookPagbankCreditosUseCase {
       valorTotal: pagamento.valorTotal,
       parcelamento: { modo: 'unico', quantidadeParcelas: 1, primeiroVencimento: new Date().toISOString().slice(0, 10), intervaloDias: 30 },
       criadoPor: executadoPor,
+      incluirValorPlano: false,
+      cobrancaBloqueioAutomatico: false,
     });
   }
 

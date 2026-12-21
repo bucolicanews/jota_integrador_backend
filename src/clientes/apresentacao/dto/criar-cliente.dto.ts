@@ -1,9 +1,16 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class CriarClienteDto {
   @MinLength(1)
   @MaxLength(200)
   nome!: string;
+
+  // Só preenchido pela ponte "Virar cliente" (empresa.id já conhecido no momento da
+  // criação) -- nunca exposto em AtualizarClienteDto, pra não virar um jeito de religar o
+  // vínculo depois de criado sem passar pelas pontes de verdade.
+  @IsOptional()
+  @IsUUID()
+  empresaVinculadaId?: string;
 
   @IsOptional() @IsString() @MaxLength(200) razaoSocial?: string;
   @IsOptional() @IsString() @MaxLength(20) documento?: string;

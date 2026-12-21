@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ContadoresModule } from '../contadores/contadores.module';
 import { ContratosModule } from '../contratos/contratos.module';
 import { CreditosModule } from '../creditos/creditos.module';
@@ -36,7 +36,7 @@ import { EmailLinkPagamentoService } from '../common/email/email-link-pagamento.
   // de revenda do contador. ContadoresModule/EmpresasModule -- posse/pagbankAccountId.
   // ContratosModule -- registro contábil interno ao confirmar pagamento. CreditosModule
   // -- creditar operações na ativação manual/renovação paga. PagbankModule -- split.
-  imports: [ContadoresModule, EmpresasModule, PlanosModule, PlanosRevendaCreditosModule, ContratosModule, CreditosModule, PagbankModule],
+  imports: [ContadoresModule, EmpresasModule, PlanosModule, PlanosRevendaCreditosModule, forwardRef(() => ContratosModule), CreditosModule, PagbankModule],
   controllers: [AssinaturasController, AssinaturaEmpresaController, WebhookPagbankCreditosController],
   providers: [
     { provide: ASSINATURAS_REPOSITORIO, useClass: AssinaturasRepositorioSupabase },
