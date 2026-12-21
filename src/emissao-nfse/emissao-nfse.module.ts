@@ -83,5 +83,8 @@ import { StorageNfseEmitidaService } from './infraestrutura/storage-nfse-emitida
     ExcluirConciliacaoNfseUseCase,
     ObterUrlXmlNfseEmitidaUseCase,
   ],
+  // NOTAS_FISCAIS_EMITIDAS_REPOSITORIO exportado pro módulo configuracao-lancamentos-padrao
+  // (aplicar o mapeamento-padrão ao semear um plano de contas novo).
+  exports: [NOTAS_FISCAIS_EMITIDAS_REPOSITORIO],
 })
 export class EmissaoNfseModule {}

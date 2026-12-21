@@ -99,6 +99,8 @@ import { TabelasTributariasRepositorioSupabase } from './infraestrutura/tabelas-
   ],
   // FUNCIONARIOS_REPOSITORIO -- PontoEletronicoModule usa pra fallback de escala/carga
   // horária em ObterConfiguracaoFuncionarioUseCase (funcionarios é a fonte única).
-  exports: [FUNCIONARIOS_REPOSITORIO],
+  // CONFIGURACOES_LANCAMENTOS_FOLHA_REPOSITORIO -- módulo configuracao-lancamentos-padrao
+  // (aplicar o mapeamento-padrão ao semear um plano de contas novo).
+  exports: [FUNCIONARIOS_REPOSITORIO, CONFIGURACOES_LANCAMENTOS_FOLHA_REPOSITORIO],
 })
 export class FolhaPagamentoModule {}

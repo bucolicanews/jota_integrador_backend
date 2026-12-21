@@ -11,6 +11,7 @@ import { EMPRESAS_REPOSITORIO, Empresa, EmpresasRepositorioPort } from '../../..
 import { ModoAcessoSerpro, RegimeTributario } from '../../../empresas/dominio/empresa';
 import { ModeloPlanoContas } from '../../../plano-de-contas/dominio/modelos-plano-contas';
 import { SemearPlanoContasUseCase } from '../../../plano-de-contas/aplicacao/casos-de-uso/semear-plano-contas.usecase';
+import { AplicarConfiguracaoLancamentosPadraoUseCase } from '../../../configuracao-lancamentos-padrao/aplicacao/casos-de-uso/aplicar-configuracao-lancamentos-padrao.usecase';
 
 export type CobrancaCadastroEmpresa = 'gratis' | 'contador_paga_agora' | 'cliente_paga_depois';
 
@@ -36,6 +37,8 @@ export interface EntradaCadastrarEmpresaComPlano {
   chamadorEhPlataforma: boolean;
   /** "Promover a empresa" (Clientes.tsx) -- grava clientes.empresa_vinculada_id no cliente de origem depois de criar a empresa. Posse revalidada aqui (cliente precisa pertencer ao mesmo contador), nunca confiada do client. */
   clienteOrigemId?: string | null;
+  /** Usuário autenticado que fez a chamada (contador/admin) -- audit column das 6 configs de lançamento aplicadas automaticamente junto com `planoContasModelo`. */
+  executadoPorId: string;
 }
 
 export interface ResultadoCadastrarEmpresaComPlano {
@@ -73,6 +76,7 @@ export class CadastrarEmpresaComPlanoUseCase {
     private readonly iniciarPagamento: IniciarPagamentoAssinaturaCreditosUseCase,
     private readonly criarUsuario: CriarUsuarioUseCase,
     private readonly semearPlanoContas: SemearPlanoContasUseCase,
+    private readonly aplicarConfiguracaoLancamentosPadrao: AplicarConfiguracaoLancamentosPadraoUseCase,
     @Inject(USUARIOS_REPOSITORIO) private readonly usuariosRepositorio: UsuariosRepositorioPort,
     @Inject(CLIENTES_REPOSITORIO) private readonly clientesRepositorio: ClientesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
@@ -96,6 +100,7 @@ export class CadastrarEmpresaComPlanoUseCase {
     // contador montar na mão (ver PlanoContasController).
     if (dados.planoContasModelo) {
       await this.semearPlanoContas.executar(empresa.id, dados.planoContasModelo);
+      await this.aplicarConfiguracaoLancamentosPadrao.executar(empresa.id, dados.planoContasModelo, dados.executadoPorId);
     }
 
     const infoPapel = await this.usuariosRepositorio.buscarPapelPorNome(Papel.EMPRESARIO_DONO, { contadorId: null, empresaId: null });

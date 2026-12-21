@@ -126,5 +126,8 @@ import { StorageDasService } from './infraestrutura/storage-das.service';
     TransmitirDeclaracaoDctfwebUseCase,
     DasSincronizacaoCron,
   ],
+  // DAS_REPOSITORIO exportado pro módulo configuracao-lancamentos-padrao (aplicar o
+  // mapeamento-padrão ao semear um plano de contas novo).
+  exports: [DAS_REPOSITORIO],
 })
 export class DasModule {}

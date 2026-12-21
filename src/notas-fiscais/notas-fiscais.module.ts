@@ -97,6 +97,8 @@ import { StorageNotasFiscaisService } from './infraestrutura/storage-notas-fisca
   // distribuicao-dfe-sefaz reaproveitar sem mudar nada -- procNFe puxado da SEFAZ entra pelo
   // MESMO caso de uso do agente local (dedupe por chave já embutido), e evento/resNFe usa o
   // mesmo bucket privado pro XML cru.
-  exports: [NOTAS_FISCAIS_REPOSITORIO, TokenAgenteGuard, AGENTES_NOTAS_FISCAIS_REPOSITORIO, IngerirNotaFiscalUseCase, StorageNotasFiscaisService],
+  // CFOPS_REPOSITORIO também exportado pro módulo configuracao-lancamentos-padrao (aplicar
+  // o mapeamento-padrão de CFOP ao semear um plano de contas novo).
+  exports: [NOTAS_FISCAIS_REPOSITORIO, TokenAgenteGuard, AGENTES_NOTAS_FISCAIS_REPOSITORIO, IngerirNotaFiscalUseCase, StorageNotasFiscaisService, CFOPS_REPOSITORIO],
 })
 export class NotasFiscaisModule {}
