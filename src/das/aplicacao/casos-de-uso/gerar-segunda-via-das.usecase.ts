@@ -18,7 +18,7 @@ import {
   VERIFICAR_ACESSO_SERPRO,
   VerificarAcessoSerproPort,
 } from '../../../serpro/aplicacao/portas/verificar-acesso-serpro.port';
-import { competenciaParaAAAAMM } from '../../dominio/das';
+import { competenciaParaAAAAMM, DasItem, RegimeDas } from '../../dominio/das';
 import { StorageDasService } from '../../infraestrutura/storage-das.service';
 import { DAS_REPOSITORIO, DasRepositorioPort } from '../portas/das-repositorio.port';
 import { VerificarCotaIncluidaUseCase } from './verificar-cota-incluida.usecase';
@@ -27,24 +27,31 @@ const ID_SISTEMA_PGDASD = 'PGDASD';
 const ID_SERVICO_GERAR_DAS = 'GERARDAS12';
 const CUSTO_SIMPLES_NACIONAL = 'PGDAS';
 
+const ID_SISTEMA_PGMEI = 'PGMEI';
+const ID_SERVICO_DAS_COD_BARRAS = 'GERARDASCODBARRA22';
+const CUSTO_MEI = 'DAS';
+
+export type ResultadoSegundaViaDas =
+  | { tipo: 'pdf'; url: string; expiraEmSegundos: number }
+  | {
+      tipo: 'codigo_barras';
+      codigoDeBarras: string[];
+      numeroDocumento: string | null;
+      vencimento: string | null;
+      valorTotal: number | null;
+    };
+
 /**
- * 2ª via REAL (boleto com código de barras) -- diferente do Extrato (CONSEXTRATO16,
- * usecase de sincronização), que é só um relatório de apuração. Shape de sucesso
- * (`dados.pdf` + `dados.detalhamento.{numeroDocumento,dataVencimento,valores.total}`)
- * é inferência da documentação oficial do SERPRO (GERARDAS12, sistema PGDASD),
- * escrita em 2026-10-21 -- NUNCA confirmada com chamada real.
- *
- * TESTADO contra o ambiente trial em 2026-10-23 (CNPJ demo `00000000000000`,
- * `declaracoes_pgdas` sintético, mesma técnica já usada pra CONSDECLARACAO13/
- * CONSEXTRATO16): `GERARDAS12` devolveu HTTP 400 ("Dados inválidos"), mesma classe de
- * falha já documentada em `sincronizar-das-empresa.usecase.ts` pra GERARDASPDF21/
- * PAGAMENTOS71 -- não foi possível confirmar se é limitação do ambiente trial (serviço
- * não habilitado fora de produção) ou payload incorreto, já que o corpo bruto do erro
- * nunca é logado (pode conter dado fiscal sensível -- ver SerproGatewayHttp). Repetir
- * contra produção (com autorização explícita) antes de confiar neste shape.
+ * 2ª via REAL -- diferente do Extrato (CONSEXTRATO16, usecase de sincronização), que é só
+ * um relatório de apuração. Dois regimes, dois serviços SERPRO diferentes (PGDASD devolve
+ * PDF; PGMEI só devolve código de barras, sem PDF -- ver `extrairCodigoBarrasMei`):
+ * - simples_nacional: GERARDAS12, shape (`dados.pdf` + `dados[0].detalhamentoDas.*`)
+ *   CONFIRMADO contra produção em 2026-10-21.
+ * - mei: GERARDASCODBARRA22, shape (`dados[0].detalhamento.*`) NUNCA testado contra o
+ *   SERPRO (mesma ressalva de `gerar-das-codigo-barras-mei.usecase.ts`, inferido da doc).
  *
  * Sob demanda (nunca no sync automático/cron) -- o valor muda com juros/multa quando
- * vencido, então sempre gera de novo no clique (não reusa um PDF salvo antes).
+ * vencido, então sempre gera de novo no clique (não reusa um PDF/código salvo antes).
  */
 @Injectable()
 export class GerarSegundaViaDasUseCase {
@@ -63,13 +70,13 @@ export class GerarSegundaViaDasUseCase {
     private readonly verificarCotaIncluida: VerificarCotaIncluidaUseCase,
   ) {}
 
-  async executar(empresaId: string, dasId: string, dataConsolidacaoIso?: string): Promise<{ url: string; expiraEmSegundos: number }> {
+  async executar(empresaId: string, dasId: string, dataConsolidacaoIso?: string): Promise<ResultadoSegundaViaDas> {
     const empresa = await this.empresasRepositorio.buscarPorId(empresaId);
     if (!empresa) {
       throw new NotFoundException('Empresa não encontrada');
     }
-    if (empresa.regimeTributario !== 'simples_nacional') {
-      throw new BadRequestException('2ª via real só disponível pra empresas do Simples Nacional ME/EPP por enquanto (GERARDAS12 é específico do PGDASD)');
+    if (empresa.regimeTributario !== 'simples_nacional' && empresa.regimeTributario !== 'mei') {
+      throw new BadRequestException('2ª via real só disponível pra empresas MEI ou Simples Nacional ME/EPP');
     }
 
     const acesso = await this.verificarAcesso.possuiAcessoValido(empresaId);
@@ -77,18 +84,29 @@ export class GerarSegundaViaDasUseCase {
       throw new ForbiddenException(acesso.motivo ?? 'Empresa sem acesso válido ao SERPRO');
     }
 
-    const item = await this.dasRepositorio.buscarPorId(dasId, 'simples_nacional');
+    const regime = empresa.regimeTributario as RegimeDas;
+    const item = await this.dasRepositorio.buscarPorId(dasId, regime);
     if (!item || item.empresaId !== empresaId) {
       throw new NotFoundException('DAS não encontrado');
     }
 
     const planoId = await this.exigirAssinaturaAtiva.executar(empresaId);
+    const dataConsolidacao = this.resolverDataConsolidacao(dataConsolidacaoIso);
+    const periodoApuracao = competenciaParaAAAAMM(item.competencia);
 
-    // SERPRO rejeita "hoje" ou antes (confirmado contra produção: "Data de consolidação
-    // em formato incorreto ou anterior/igual à data atual") -- precisa ser estritamente
-    // futura. Quem chama escolhe até quando o boleto fica válido pra pagar (ex: fim do
-    // mês, pra não precisar reemitir a cada dia de um DAS vencido) -- "amanhã" só como
-    // fallback mínimo se nada for informado.
+    return regime === 'simples_nacional'
+      ? this.gerarSegundaViaSimplesNacional(empresa, planoId, item, periodoApuracao, dataConsolidacao)
+      : this.gerarSegundaViaMei(empresa, planoId, item, periodoApuracao, dataConsolidacao);
+  }
+
+  /**
+   * SERPRO rejeita "hoje" ou antes (confirmado contra produção: "Data de consolidação em
+   * formato incorreto ou anterior/igual à data atual") -- precisa ser estritamente futura.
+   * Quem chama escolhe até quando o boleto fica válido pra pagar (ex: fim do mês, pra não
+   * precisar reemitir a cada dia de um DAS vencido) -- "amanhã" só como fallback mínimo se
+   * nada for informado.
+   */
+  private resolverDataConsolidacao(dataConsolidacaoIso?: string): string {
     const hoje = new Date();
     hoje.setHours(0, 0, 0, 0);
     let dataAlvo: Date;
@@ -101,11 +119,20 @@ export class GerarSegundaViaDasUseCase {
       dataAlvo = new Date(hoje);
       dataAlvo.setDate(dataAlvo.getDate() + 1);
     }
-    const dataConsolidacao = dataAlvo.toISOString().slice(0, 10).replace(/-/g, '');
-    const dentroDaCota = await this.verificarCotaIncluida.executar(empresaId, planoId, ID_SISTEMA_PGDASD);
+    return dataAlvo.toISOString().slice(0, 10).replace(/-/g, '');
+  }
+
+  private async gerarSegundaViaSimplesNacional(
+    empresa: Empresa,
+    planoId: string | null,
+    item: DasItem,
+    periodoApuracao: string,
+    dataConsolidacao: string,
+  ): Promise<ResultadoSegundaViaDas> {
+    const dentroDaCota = await this.verificarCotaIncluida.executar(empresa.id, planoId, ID_SISTEMA_PGDASD);
     if (!dentroDaCota) {
       try {
-        await this.debitarCreditos.executar(empresa.contadorId, empresaId, CUSTO_SIMPLES_NACIONAL, `Gerar 2ª via do DAS -- competência ${item.competencia}`);
+        await this.debitarCreditos.executar(empresa.contadorId, empresa.id, CUSTO_SIMPLES_NACIONAL, `Gerar 2ª via do DAS -- competência ${item.competencia}`);
       } catch (erro) {
         if (erro instanceof SaldoInsuficienteError) {
           throw new ForbiddenException('Saldo de créditos insuficiente pra gerar a 2ª via do DAS');
@@ -124,7 +151,7 @@ export class GerarSegundaViaDasUseCase {
         contribuinteCnpj: empresa.cnpj,
         empresaId: empresa.id,
         modoAcessoSerpro: empresa.modoAcessoSerpro,
-        dados: JSON.stringify({ periodoApuracao: competenciaParaAAAAMM(item.competencia), dataConsolidacao }),
+        dados: JSON.stringify({ periodoApuracao, dataConsolidacao }),
         // GERARDAS12 é "Emitir", não "Consultar" (confirmado contra a doc oficial depois
         // de um 400 real -- ver comentário em FuncionalidadeSerpro).
         funcionalidade: 'Emitir',
@@ -140,7 +167,7 @@ export class GerarSegundaViaDasUseCase {
     if (!sucesso && !dentroDaCota) {
       await this.estornarCreditos.executar(
         empresa.contadorId,
-        empresaId,
+        empresa.id,
         custoDaOperacao(CUSTO_SIMPLES_NACIONAL),
         `Gerar 2ª via do DAS falhou (${codigoErro})`,
       );
@@ -148,7 +175,7 @@ export class GerarSegundaViaDasUseCase {
 
     await this.consultasRepositorio.registrar({
       contadorId: empresa.contadorId,
-      empresaId,
+      empresaId: empresa.id,
       idSistema: ID_SISTEMA_PGDASD,
       idServico: ID_SERVICO_GERAR_DAS,
       sucesso,
@@ -157,16 +184,7 @@ export class GerarSegundaViaDasUseCase {
     });
 
     if (!sucesso) {
-      // Confirmado contra produção em 2026-10-21: datas muito à frente (10+ dias, variável
-      // dia a dia) estouram a tabela de Taxa Selic que o SERPRO ainda não publicou --
-      // mensagem específica pro usuário escolher uma data mais próxima, em vez do genérico.
-      const mensagemSelicAusente = this.extrairMensagemSelicAusente(corpo);
-      if (mensagemSelicAusente) {
-        throw new BadRequestException(
-          'O SERPRO ainda não tem a taxa Selic cadastrada pra essa data -- escolha uma data mais próxima (poucos dias no futuro) e tente de novo',
-        );
-      }
-      throw new BadRequestException('Não foi possível gerar a 2ª via junto ao SERPRO agora -- tente novamente em instantes');
+      this.lancarErroSerpro(corpo);
     }
 
     const gerado = this.extrairGerarDas(corpo);
@@ -174,17 +192,105 @@ export class GerarSegundaViaDasUseCase {
       throw new BadRequestException('SERPRO não devolveu o PDF da 2ª via nesta tentativa');
     }
 
-    const pdfStorageRef = await this.storage.armazenar(empresaId, item.competencia, gerado.pdfBase64);
-    await this.dasRepositorio.atualizarSegundaVia(dasId, {
+    const pdfStorageRef = await this.storage.armazenar(empresa.id, item.competencia, gerado.pdfBase64);
+    await this.dasRepositorio.atualizarSegundaVia(item.id, {
       valorDas: gerado.valorTotal,
       vencimento: gerado.vencimento,
       pdfSegundaViaStorageRef: pdfStorageRef,
     });
 
-    return this.storage.gerarUrlAssinada(pdfStorageRef);
+    const assinado = await this.storage.gerarUrlAssinada(pdfStorageRef);
+    return { tipo: 'pdf', ...assinado };
   }
 
-  /** Código oficial do SERPRO pra "esta data ainda não tem Taxa Selic publicada" (confirmado contra produção em 2026-10-21). */
+  /** PGMEI/GERARDASCODBARRA22 nunca gera PDF -- só o boleto estruturado (código de barras, linha digitável implícita, vencimento, valor). Não grava em `das` (sem pdfStorageRef pra guardar) -- cada clique é uma emissão nova, igual ao Simples Nacional. */
+  private async gerarSegundaViaMei(
+    empresa: Empresa,
+    planoId: string | null,
+    item: DasItem,
+    periodoApuracao: string,
+    dataConsolidacao: string,
+  ): Promise<ResultadoSegundaViaDas> {
+    const dentroDaCota = await this.verificarCotaIncluida.executar(empresa.id, planoId, ID_SISTEMA_PGMEI);
+    if (!dentroDaCota) {
+      try {
+        await this.debitarCreditos.executar(empresa.contadorId, empresa.id, CUSTO_MEI, `Gerar 2ª via do DAS MEI -- competência ${item.competencia}`);
+      } catch (erro) {
+        if (erro instanceof SaldoInsuficienteError) {
+          throw new ForbiddenException('Saldo de créditos insuficiente pra gerar a 2ª via do DAS');
+        }
+        throw erro;
+      }
+    }
+
+    let sucesso = false;
+    let codigoErro: string | null = null;
+    let corpo: unknown = null;
+    try {
+      const resposta = await this.gateway.consultar({
+        idSistema: ID_SISTEMA_PGMEI,
+        idServico: ID_SERVICO_DAS_COD_BARRAS,
+        contribuinteCnpj: empresa.cnpj,
+        empresaId: empresa.id,
+        modoAcessoSerpro: empresa.modoAcessoSerpro,
+        dados: JSON.stringify({ periodoApuracao, dataConsolidacao }),
+        funcionalidade: 'Emitir',
+      });
+      sucesso = resposta.sucesso;
+      corpo = resposta.corpo;
+      if (!sucesso) codigoErro = `HTTP_${resposta.statusHttp}`;
+    } catch (erro) {
+      codigoErro = 'ERRO_COMUNICACAO';
+      this.logger.error(`Falha ao chamar SERPRO (${ID_SISTEMA_PGMEI}/${ID_SERVICO_DAS_COD_BARRAS}): ${(erro as Error).message}`);
+    }
+
+    if (!sucesso && !dentroDaCota) {
+      await this.estornarCreditos.executar(
+        empresa.contadorId,
+        empresa.id,
+        custoDaOperacao(CUSTO_MEI),
+        `Gerar 2ª via do DAS MEI falhou (${codigoErro})`,
+      );
+    }
+
+    await this.consultasRepositorio.registrar({
+      contadorId: empresa.contadorId,
+      empresaId: empresa.id,
+      idSistema: ID_SISTEMA_PGMEI,
+      idServico: ID_SERVICO_DAS_COD_BARRAS,
+      sucesso,
+      codigoErro,
+      creditosConsumidos: sucesso && !dentroDaCota ? custoDaOperacao(CUSTO_MEI) : 0,
+    });
+
+    if (!sucesso) {
+      this.lancarErroSerpro(corpo);
+    }
+
+    const gerado = this.extrairCodigoBarrasMei(corpo);
+    if (!gerado || gerado.codigoDeBarras.length === 0) {
+      throw new BadRequestException('SERPRO não devolveu o código de barras da 2ª via nesta tentativa');
+    }
+
+    return {
+      tipo: 'codigo_barras',
+      codigoDeBarras: gerado.codigoDeBarras,
+      numeroDocumento: gerado.numeroDocumento,
+      vencimento: gerado.vencimento,
+      valorTotal: gerado.valorTotal,
+    };
+  }
+
+  /** Confirmado contra produção em 2026-10-21 -- código oficial do SERPRO pra "esta data ainda não tem Taxa Selic publicada". */
+  private lancarErroSerpro(corpo: unknown): never {
+    if (this.extrairMensagemSelicAusente(corpo)) {
+      throw new BadRequestException(
+        'O SERPRO ainda não tem a taxa Selic cadastrada pra essa data -- escolha uma data mais próxima (poucos dias no futuro) e tente de novo',
+      );
+    }
+    throw new BadRequestException('Não foi possível gerar a 2ª via junto ao SERPRO agora -- tente novamente em instantes');
+  }
+
   private extrairMensagemSelicAusente(corpo: unknown): boolean {
     const mensagens = (corpo as { mensagens?: Array<{ codigo?: string }> } | null)?.mensagens;
     return Array.isArray(mensagens) && mensagens.some((m) => m.codigo?.includes('MSG_ISN_004'));
@@ -215,6 +321,39 @@ export class GerarSegundaViaDasUseCase {
         pdfBase64: item.pdf ?? null,
         vencimento,
         valorTotal: item.detalhamentoDas?.valores?.total ?? null,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Mesmo shape (NUNCA testado contra o SERPRO) de `gerar-das-codigo-barras-mei.usecase.ts`: `dados[0].detalhamento.*`, sem o `Das` no nome do campo (diferente de GERARDAS12). */
+  private extrairCodigoBarrasMei(
+    corpo: unknown,
+  ): { numeroDocumento: string | null; vencimento: string | null; valorTotal: number | null; codigoDeBarras: string[] } | null {
+    try {
+      const corpoObj = corpo as { dados?: string };
+      if (!corpoObj?.dados) return null;
+      const parsed = JSON.parse(corpoObj.dados) as Array<{
+        detalhamento?: {
+          numeroDocumento?: string;
+          dataVencimento?: string;
+          valores?: { total?: number };
+          codigoDeBarras?: string[];
+        };
+      }>;
+      const item = Array.isArray(parsed) ? parsed[0] : undefined;
+      if (!item?.detalhamento) return null;
+
+      const dataVencimento = item.detalhamento.dataVencimento ?? null;
+      const vencimento = dataVencimento && dataVencimento.length === 8
+        ? `${dataVencimento.slice(0, 4)}-${dataVencimento.slice(4, 6)}-${dataVencimento.slice(6, 8)}`
+        : null;
+      return {
+        numeroDocumento: item.detalhamento.numeroDocumento ?? null,
+        vencimento,
+        valorTotal: item.detalhamento.valores?.total ?? null,
+        codigoDeBarras: item.detalhamento.codigoDeBarras ?? [],
       };
     } catch {
       return null;

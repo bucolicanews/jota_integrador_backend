@@ -10,7 +10,7 @@ import { EMPRESAS_REPOSITORIO, Empresa, EmpresasRepositorioPort } from '../../em
 import { DasItem } from '../dominio/das';
 import { ConfiguracaoLancamentosDas } from '../aplicacao/portas/das-repositorio.port';
 import { DasListado, ListarDasUseCase } from '../aplicacao/casos-de-uso/listar-das.usecase';
-import { GerarSegundaViaDasUseCase } from '../aplicacao/casos-de-uso/gerar-segunda-via-das.usecase';
+import { GerarSegundaViaDasUseCase, ResultadoSegundaViaDas } from '../aplicacao/casos-de-uso/gerar-segunda-via-das.usecase';
 import { ObterUrlPdfDasUseCase } from '../aplicacao/casos-de-uso/obter-url-pdf-das.usecase';
 import { ObterUrlReciboDasUseCase } from '../aplicacao/casos-de-uso/obter-url-recibo-das.usecase';
 import { ObterUrlDeclaracaoDasUseCase } from '../aplicacao/casos-de-uso/obter-url-declaracao-das.usecase';
@@ -157,7 +157,7 @@ export class DasController {
     @Param('dasId', ParseUUIDPipe) dasId: string,
     @Body() dto: GerarSegundaViaDasDto,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
-  ): Promise<{ url: string; expiraEmSegundos: number }> {
+  ): Promise<ResultadoSegundaViaDas> {
     await this.exigirPosse(empresaId, usuarioAtual);
     return this.gerarSegundaVia.executar(empresaId, dasId, dto.dataConsolidacao);
   }

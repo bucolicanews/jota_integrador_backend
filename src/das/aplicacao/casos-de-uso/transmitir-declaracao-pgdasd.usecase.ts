@@ -120,7 +120,13 @@ export class TransmitirDeclaracaoPgdasdUseCase {
     });
 
     try {
+      // Este usecase só atua sobre empresa simples_nacional (upsertSimplesNacional acima)
+      // -- GerarSegundaViaDasUseCase sempre devolve tipo='pdf' nesse regime, nunca
+      // 'codigo_barras' (exclusivo de MEI).
       const segundaVia = await this.gerarSegundaVia.executar(empresaId, dasCriado.id, dataConsolidacaoIso);
+      if (segundaVia.tipo !== 'pdf') {
+        throw new Error(`GerarSegundaViaDasUseCase devolveu tipo inesperado '${segundaVia.tipo}' pra empresa simples_nacional`);
+      }
       return {
         competencia,
         numeroDeclaracao,
