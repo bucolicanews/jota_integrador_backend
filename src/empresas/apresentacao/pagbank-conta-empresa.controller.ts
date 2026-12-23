@@ -64,7 +64,7 @@ export class PagbankContaEmpresaController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (ehPapelDePlataforma(usuarioAtual.escopo)) return;
+    if (ehPapelDePlataforma(usuarioAtual.escopo) && empresa.tipo === 'interna_plataforma') return;
     const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
     const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
     if (!ehContadorDono && !ehDaPropriaEmpresa) {

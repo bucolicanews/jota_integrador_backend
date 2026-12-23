@@ -265,7 +265,7 @@ export class EmpresasController {
 
   /** Contador dono ou usuário da própria empresa (ou plataforma) -- leitura/edição básica. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (ehPapelDePlataforma(usuarioAtual.escopo)) {
+    if (ehPapelDePlataforma(usuarioAtual.escopo) && empresa.tipo === 'interna_plataforma') {
       return;
     }
     const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
@@ -281,7 +281,7 @@ export class EmpresasController {
    * empresário (não faz sentido a empresa se autobloquear, ver docs/BANCO_DE_DADOS.md §7).
    */
   private exigirPosseDeContador(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (ehPapelDePlataforma(usuarioAtual.escopo)) {
+    if (ehPapelDePlataforma(usuarioAtual.escopo) && empresa.tipo === 'interna_plataforma') {
       return;
     }
     if (usuarioAtual.contadorId !== empresa.contadorId) {

@@ -148,7 +148,12 @@ export class CertificadosController {
 
   /** Mesmo padrão de posse de EmpresasController/SerproController -- contador dono ou usuário da própria empresa. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (ehPapelDePlataforma(usuarioAtual.escopo)) {
+    // Certificado digital é o dado mais sensível do sistema (docs/SEGURANCA.md) -- escopo
+    // plataforma só tem posse da PRÓPRIA empresa (interna_plataforma), nunca de qualquer
+    // empresa só por ser plataforma (bypass antigo largo demais, nunca alcançável até
+    // PapeisGuard passar a reconhecer papel customizado -- agora que alcança, precisa
+    // ficar estreito).
+    if (ehPapelDePlataforma(usuarioAtual.escopo) && empresa.tipo === 'interna_plataforma') {
       return;
     }
     const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
