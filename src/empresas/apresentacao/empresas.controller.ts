@@ -81,16 +81,15 @@ export class EmpresasController {
     @Query('contadorId') contadorIdConsulta: string | undefined,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<Empresa[]> {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
+    // Qualquer escopo plataforma (SUPER_ADMIN, ADMIN_FINANCEIRO/ADMIN_SUPORTE, ou papel
+    // customizado criado em /admin/papeis) pode listar TODAS as empresas do sistema --
+    // mesmo filtro opcional por contadorId que o SUPER_ADMIN sempre teve. Gate real de
+    // "quem pode ver isso" é a permissão `carteira_empresas:visualizar` (ou o menu nem
+    // mostra o link), não o papel em si.
+    if (ehPapelDePlataforma(usuarioAtual.escopo)) {
       return this.listarEmpresas.executar(contadorIdConsulta ?? null);
     }
 
-    // Sem contadorId (escopo plataforma que não é SUPER_ADMIN -- ADMIN_FINANCEIRO/
-    // ADMIN_SUPORTE/papel customizado) nunca teve carteira pra listar, só o workspace
-    // fixo (interna_plataforma, resolvido por /empresas/interna). Lista vazia em vez de
-    // erro -- mesmo padrão de "sem dado" usado no resto do sistema, "Carteira de
-    // Empresas" não deveria nem aparecer pra esse escopo, mas se aparecer (permissão
-    // concedida por engano) não trava a tela.
     if (!usuarioAtual.contadorId) {
       return [];
     }
