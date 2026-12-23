@@ -604,7 +604,8 @@ export class DasController {
   private checarPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
     const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
     const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    const ehPlataformaNaPropria = usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma';
+    if (!ehContadorDono && !ehDaPropriaEmpresa && !ehPlataformaNaPropria) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }
