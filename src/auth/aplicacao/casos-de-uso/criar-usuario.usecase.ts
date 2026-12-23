@@ -1,12 +1,6 @@
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
-import { ASSINATURAS_REPOSITORIO, AssinaturasRepositorioPort } from '../../../assinaturas/aplicacao/portas/assinaturas-repositorio.port';
-import { PLANOS_REPOSITORIO, PlanosRepositorioPort } from '../../../planos/aplicacao/portas/planos-repositorio.port';
-import { papelExigeChecagemGranular } from '../../dominio/permissao';
 import { InfoPapel, validarCoerenciaEscopo } from '../../dominio/papel';
-import {
-  PERMISSOES_REPOSITORIO,
-  PermissoesRepositorioPort,
-} from '../portas/permissoes-repositorio.port';
+import { AplicarTetoPapelService } from '../servicos/aplicar-teto-papel.service';
 import {
   USUARIOS_REPOSITORIO,
   Usuario,
@@ -45,9 +39,7 @@ export class CriarUsuarioUseCase {
   constructor(
     @Inject(USUARIOS_REPOSITORIO) private readonly usuariosRepositorio: UsuariosRepositorioPort,
     @Inject(PROVEDOR_IDENTIDADE) private readonly provedorIdentidade: ProvedorIdentidadePort,
-    @Inject(PERMISSOES_REPOSITORIO) private readonly permissoesRepositorio: PermissoesRepositorioPort,
-    @Inject(ASSINATURAS_REPOSITORIO) private readonly assinaturasRepositorio: AssinaturasRepositorioPort,
-    @Inject(PLANOS_REPOSITORIO) private readonly planosRepositorio: PlanosRepositorioPort,
+    private readonly aplicarTetoPapel: AplicarTetoPapelService,
   ) {}
 
   async executar(entrada: EntradaCriarUsuario): Promise<ResultadoCriarUsuario> {
@@ -95,36 +87,8 @@ export class CriarUsuarioUseCase {
     // 4. Teto do papel (papel_permissoes, template configurado em /admin/papeis) é
     //    concedido por padrão pra todo papel restringível -- sem isso, um recém-criado
     //    sem nenhuma concessão fica só com Painel no menu, sem nem conseguir abrir um
-    //    ticket. `concedido_por` aponta pro próprio usuário (concessão automática de
-    //    sistema, não ação de um admin de verdade).
-    if (papelExigeChecagemGranular(infoPapel.nuncaRestringe)) {
-      const teto = await this.permissoesRepositorio.obterTetoEfetivo(infoPapel.id, entrada.contadorId, entrada.empresaId);
-      const permissoesAConceder = new Map(teto.map((permissao) => [permissao.chave, permissao.id]));
-
-      // Todo funcionário de escopo empresa (OPERADOR_EMPRESA de sistema OU papel
-      // customizado que a própria EMPRESARIO_DONO criou) também herda o que o PLANO da
-      // empresa define como padrão (ver "Editar plano" > permissões incluídas), em cima
-      // do teto do papel -- só aplicado aqui na criação, nunca retroativo pra quem já
-      // existe. Falha silenciosa se a empresa não tiver assinatura ativa ainda (ex:
-      // convite enviado antes de ativar o plano) -- não é motivo pra travar o login.
-      if (infoPapel.escopo === 'empresa' && entrada.empresaId) {
-        const assinatura = await this.assinaturasRepositorio.buscarAtivaPorEmpresa(entrada.empresaId);
-        if (assinatura) {
-          const plano = await this.planosRepositorio.buscarPorId(assinatura.planoId);
-          if (plano && plano.permissoesPadrao.length > 0) {
-            const catalogo = await this.permissoesRepositorio.listarCatalogoPermissoes();
-            for (const chave of plano.permissoesPadrao) {
-              const permissao = catalogo.find((p) => p.chave === chave);
-              if (permissao) permissoesAConceder.set(chave, permissao.id);
-            }
-          }
-        }
-      }
-
-      for (const permissaoId of permissoesAConceder.values()) {
-        await this.permissoesRepositorio.conceder(usuario.id, permissaoId, usuario.id);
-      }
-    }
+    //    ticket. Mesma lógica reusada numa troca de papel (ver AtualizarPapelUsuarioUseCase).
+    await this.aplicarTetoPapel.aplicar(infoPapel, entrada.contadorId, entrada.empresaId, usuario.id);
 
     // 5. Link de acesso -- gerado DEPOIS do usuário já existir no provedor (passo 1).
     const linkAcesso = await this.provedorIdentidade.gerarLinkAcesso(entrada.email);

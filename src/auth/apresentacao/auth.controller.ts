@@ -24,6 +24,7 @@ import {
   EmpresasRepositorioPort,
 } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { InfoPapel, Papel } from '../dominio/papel';
+import { papelExigeChecagemGranular } from '../dominio/permissao';
 import { AtualizarAvatarProprioUseCase } from '../aplicacao/casos-de-uso/atualizar-avatar-proprio.usecase';
 import { AtualizarEmailUsuarioUseCase } from '../aplicacao/casos-de-uso/atualizar-email-usuario.usecase';
 import { AtualizarNomeProprioUseCase } from '../aplicacao/casos-de-uso/atualizar-nome-proprio.usecase';
@@ -452,31 +453,27 @@ export class AuthController {
 
   /**
    * Teto do papel (o que pode ser concedido) + o que já foi concedido -- monta a UI de checkboxes de
-   * "funcionário com restrição". OPERADOR_CONTADOR/OPERADOR_EMPRESA entram aqui também: MenuLateral
-   * consulta a PRÓPRIA lista de permissões pra decidir o que mostrar, e `exigirAutoridadeSobre` já
-   * permite auto-consulta -- sem esses dois papéis aqui, o PapeisGuard bloqueava o funcionário com
-   * 403 antes mesmo de chegar nessa checagem (nunca via o próprio "Bater Ponto" no menu, mesmo com
-   * módulo liberado e permissão concedida).
+   * "funcionário com restrição". Qualquer papel autenticado entra aqui, de propósito, sem
+   * `@Papeis(...)` (mesmo padrão de `/auth/me`): MenuLateral consulta a PRÓPRIA lista de
+   * permissões pra decidir o que mostrar, e `exigirAutoridadeSobre` já permite auto-consulta --
+   * uma lista fixa de nomes de papel aqui bloqueava com 403 qualquer papel CUSTOMIZADO
+   * (criado em /admin/papeis desde 2026-11-08) antes mesmo de chegar nessa checagem, mesmo
+   * com permissão concedida de verdade (MenuLateral nunca carregava nada pra esse usuário).
    */
   @Get('usuarios/:id/permissoes')
-  @Papeis(
-    Papel.SUPER_ADMIN,
-    Papel.ADMIN_FINANCEIRO,
-    Papel.ADMIN_SUPORTE,
-    Papel.CONTADOR_DONO,
-    Papel.EMPRESARIO_DONO,
-    Papel.OPERADOR_CONTADOR,
-    Papel.OPERADOR_EMPRESA,
-  )
   async listarPermissoes(
     @Param('id', ParseUUIDPipe) id: string,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<PermissoesDoUsuario> {
-    // OPERADOR_CONTADOR/OPERADOR_EMPRESA só podem consultar a PRÓPRIA lista -- nunca a de um
-    // colega (`exigirAutoridadeSobre` sozinha deixaria passar via mesmoContador/mesmaEmpresa,
-    // que não distingue dono de operador; aqui é restrito antes de chegar lá).
-    const papeisOperador: Papel[] = [Papel.OPERADOR_CONTADOR, Papel.OPERADOR_EMPRESA];
-    if (papeisOperador.includes(usuarioAtual.papel as Papel) && id !== usuarioAtual.id) {
+    // Funcionário (qualquer papel restringível por permissão granular -- OPERADOR_CONTADOR/
+    // OPERADOR_EMPRESA de sistema OU qualquer papel customizado de escopo contador/empresa)
+    // só pode consultar a PRÓPRIA lista -- nunca a de um colega (`exigirAutoridadeSobre`
+    // sozinha deixaria passar via mesmoContador/mesmaEmpresa, que não distingue dono de
+    // operador; aqui é restrito antes de chegar lá). Dono/plataforma (nuncaRestringe=true)
+    // e qualquer papel de escopo plataforma (sem contadorId/empresaId, nunca bate em
+    // mesmoContador/mesmaEmpresa de qualquer jeito) continuam livres pra consultar a carteira.
+    const ehFuncionarioRestrito = usuarioAtual.escopo !== 'plataforma' && papelExigeChecagemGranular(usuarioAtual.nuncaRestringe);
+    if (ehFuncionarioRestrito && id !== usuarioAtual.id) {
       throw new ForbiddenException('Sem autoridade sobre este usuário');
     }
 

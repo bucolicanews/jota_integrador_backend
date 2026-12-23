@@ -22,6 +22,7 @@ import {
   Empresa,
   EmpresasRepositorioPort,
 } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { AtualizarLancamentoUseCase } from '../aplicacao/casos-de-uso/atualizar-lancamento.usecase';
 import { CriarLancamentoUseCase } from '../aplicacao/casos-de-uso/criar-lancamento.usecase';
 import { EstornarLancamentoUseCase } from '../aplicacao/casos-de-uso/estornar-lancamento.usecase';
@@ -145,23 +146,16 @@ export class LancamentosController {
 
   /** Leitura: contador dono, usuário da própria empresa, ou plataforma. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
-      return;
-    }
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }
 
   /** Escrita (criar/estornar lançamento): só contador dono ou plataforma -- mesmo critério de plano_contas. */
   private exigirPosseDeContador(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
-      return;
-    }
-    if (usuarioAtual.contadorId !== empresa.contadorId) {
+    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
+    const ehPlataformaNaPropria = usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma';
+    if (usuarioAtual.papel !== Papel.SUPER_ADMIN && !ehContadorDono && !ehPlataformaNaPropria) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

@@ -7,6 +7,7 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { BuscarConfiguracaoLancamentosNfseUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-nfse.usecase';
 import { CancelarNfseUseCase } from '../aplicacao/casos-de-uso/cancelar-nfse.usecase';
 import { CriarRascunhoNfseUseCase } from '../aplicacao/casos-de-uso/criar-rascunho-nfse.usecase';
@@ -287,10 +288,7 @@ export class EmissaoNfseController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

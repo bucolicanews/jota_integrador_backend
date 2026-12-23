@@ -9,6 +9,7 @@ import { Papel } from '../../auth/dominio/papel';
 import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
 import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { AlternarAtivoBancoUseCase } from '../aplicacao/casos-de-uso/alternar-ativo-banco.usecase';
 import { AtualizarBancoUseCase } from '../aplicacao/casos-de-uso/atualizar-banco.usecase';
 import { CriarBancoUseCase } from '../aplicacao/casos-de-uso/criar-banco.usecase';
@@ -101,10 +102,7 @@ export class BancosController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

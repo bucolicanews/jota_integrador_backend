@@ -10,6 +10,7 @@ import { Papel } from '../../auth/dominio/papel';
 import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
 import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { BuscarConfiguracaoEcdUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-ecd.usecase';
 import { GerarEcdUseCase } from '../aplicacao/casos-de-uso/gerar-ecd.usecase';
 import { SalvarConfiguracaoEcdUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-ecd.usecase';
@@ -92,10 +93,7 @@ export class SpedContabilController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

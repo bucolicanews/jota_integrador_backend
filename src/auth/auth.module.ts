@@ -8,6 +8,7 @@ import { AtualizarNomeProprioUseCase } from './aplicacao/casos-de-uso/atualizar-
 import { AtualizarPapelUsuarioUseCase } from './aplicacao/casos-de-uso/atualizar-papel-usuario.usecase';
 import { AtualizarSenhaUsuarioUseCase } from './aplicacao/casos-de-uso/atualizar-senha-usuario.usecase';
 import { AtualizarTetoPermissoesUseCase } from './aplicacao/casos-de-uso/atualizar-teto-permissoes.usecase';
+import { AplicarTetoPapelService } from './aplicacao/servicos/aplicar-teto-papel.service';
 import { BloquearUsuarioUseCase } from './aplicacao/casos-de-uso/bloquear-usuario.usecase';
 import { ConcederPermissaoUseCase } from './aplicacao/casos-de-uso/conceder-permissao.usecase';
 import { ConfirmarTotp2faUseCase } from './aplicacao/casos-de-uso/confirmar-totp-2fa.usecase';
@@ -58,6 +59,7 @@ import { UsuariosRepositorioSupabase } from './infraestrutura/usuarios.repositor
     { provide: PERMISSOES_REPOSITORIO, useClass: PermissoesRepositorioSupabase },
     { provide: SESSOES_2FA_EMAIL_REPOSITORIO, useClass: Sessoes2faEmailRepositorioSupabase },
     Email2faService,
+    AplicarTetoPapelService,
     CriarUsuarioUseCase,
     AtualizarNomeProprioUseCase,
     AtualizarEmailUsuarioUseCase,

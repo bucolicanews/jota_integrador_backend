@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Papel, validarCoerenciaEscopo } from '../../dominio/papel';
+import { PERMISSOES_REPOSITORIO, PermissoesRepositorioPort } from '../portas/permissoes-repositorio.port';
 import {
   USUARIOS_REPOSITORIO,
   UsuariosRepositorioPort,
@@ -8,6 +9,7 @@ import {
   PROVEDOR_IDENTIDADE,
   ProvedorIdentidadePort,
 } from '../portas/provedor-identidade.port';
+import { AplicarTetoPapelService } from '../servicos/aplicar-teto-papel.service';
 
 export interface EntradaAtualizarPapel {
   usuarioId: string;
@@ -21,6 +23,8 @@ export class AtualizarPapelUsuarioUseCase {
   constructor(
     @Inject(USUARIOS_REPOSITORIO) private readonly usuariosRepositorio: UsuariosRepositorioPort,
     @Inject(PROVEDOR_IDENTIDADE) private readonly provedorIdentidade: ProvedorIdentidadePort,
+    @Inject(PERMISSOES_REPOSITORIO) private readonly permissoesRepositorio: PermissoesRepositorioPort,
+    private readonly aplicarTetoPapel: AplicarTetoPapelService,
   ) {}
 
   async executar(entrada: EntradaAtualizarPapel): Promise<void> {
@@ -52,5 +56,16 @@ export class AtualizarPapelUsuarioUseCase {
       empresaId: entrada.novoEmpresaId,
       metodo2fa: usuarioAtual?.metodo2fa ?? 'nenhum',
     });
+
+    // Reseta as concessões granulares (usuario_permissoes): o papel novo pode ter um
+    // teto completamente diferente do antigo -- sem isso o usuário ficava com zero
+    // permissão (CriarUsuarioUseCase concede o teto na criação, mas essa troca nunca
+    // concedia nada) OU com sobra de permissão do papel anterior. Revoga tudo que
+    // estava concedido antes, depois reaplica o teto do papel novo do zero.
+    const concedidasAntes = await this.permissoesRepositorio.listarPermissoesDoUsuario(entrada.usuarioId);
+    for (const permissao of concedidasAntes) {
+      await this.permissoesRepositorio.revogar(entrada.usuarioId, permissao.id);
+    }
+    await this.aplicarTetoPapel.aplicar(infoPapel, entrada.novoContadorId, entrada.novoEmpresaId, entrada.usuarioId);
   }
 }

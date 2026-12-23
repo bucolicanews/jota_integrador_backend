@@ -28,6 +28,7 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { AnexarDocumentoFuncionarioUseCase } from '../aplicacao/casos-de-uso/anexar-documento-funcionario.usecase';
 import { AtualizarFuncionarioUseCase } from '../aplicacao/casos-de-uso/atualizar-funcionario.usecase';
 import { AtualizarRubricaFolhaUseCase } from '../aplicacao/casos-de-uso/atualizar-rubrica-folha.usecase';
@@ -542,10 +543,7 @@ export class FolhaPagamentoController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }
@@ -554,8 +552,9 @@ export class FolhaPagamentoController {
    * de contas -- o empresário-cliente não configura isso, só lê (ver `exigirPosse` nas rotas
    * GET de tabelas-tributarias). Mesmo critério de `PlanoContasController.exigirPosseDeContador`. */
   private exigirPosseDeContador(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    if (usuarioAtual.contadorId !== empresa.contadorId) {
+    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
+    const ehPlataformaNaPropria = usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma';
+    if (usuarioAtual.papel !== Papel.SUPER_ADMIN && !ehContadorDono && !ehPlataformaNaPropria) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

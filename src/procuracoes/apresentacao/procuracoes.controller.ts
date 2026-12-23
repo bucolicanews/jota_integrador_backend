@@ -25,6 +25,7 @@ import {
   Empresa,
   EmpresasRepositorioPort,
 } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { AtualizarStatusProcuracaoUseCase } from '../aplicacao/casos-de-uso/atualizar-status-procuracao.usecase';
 import { ObterProcuracaoUseCase } from '../aplicacao/casos-de-uso/obter-procuracao.usecase';
 import { SincronizarProcuracaoUseCase } from '../aplicacao/casos-de-uso/sincronizar-procuracao.usecase';
@@ -118,13 +119,7 @@ export class ProcuracoesController {
 
   /** Mesmo padrão de posse de EmpresasController/SerproController -- contador dono ou usuário da própria empresa. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
-      return;
-    }
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

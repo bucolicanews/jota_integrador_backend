@@ -156,6 +156,18 @@ export class UsuariosRepositorioSupabase implements UsuariosRepositorioPort {
     return count ?? 0;
   }
 
+  async listarVinculosComPapel(papelId: string): Promise<{ id: string; contadorId: string | null; empresaId: string | null }[]> {
+    const { data, error } = await this.supabase.admin
+      .from('usuarios')
+      .select('id, contador_id, empresa_id')
+      .eq('papel_id', papelId);
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao listar usuários do papel: ${error.message}`);
+    }
+    return (data ?? []).map((linha) => ({ id: linha.id, contadorId: linha.contador_id, empresaId: linha.empresa_id }));
+  }
+
   async atualizarEmail(id: string, email: string): Promise<void> {
     const { error } = await this.supabase.admin.from('usuarios').update({ email }).eq('id', id);
 

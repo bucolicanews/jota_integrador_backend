@@ -64,6 +64,8 @@ export interface UsuariosRepositorioPort {
   atualizarNome(id: string, nome: string): Promise<void>;
   /** Quantos usuários têm esse papel hoje -- usado pra bloquear exclusão de papel em uso (FK em `usuarios.papel_id` é quem garante de fato, isso só dá a mensagem amigável antes de tentar). */
   contarUsuariosComPapel(papelId: string): Promise<number>;
+  /** Vínculo mínimo (id + contadorId/empresaId) de todo usuário com esse papel -- usado pra recalcular o teto efetivo de cada um quando o papel é editado (nunca atualiza sozinho sem isso, teto antigo fica preso no usuário). */
+  listarVinculosComPapel(papelId: string): Promise<{ id: string; contadorId: string | null; empresaId: string | null }[]>;
   atualizarEmail(id: string, email: string): Promise<void>;
   atualizarAvatarRef(id: string, avatarRef: string | null): Promise<void>;
   /** Preferência de 2FA escolhida pelo próprio usuário (ver dominio/papel.ts -- já não existe mais exigência fixa por escopo). */

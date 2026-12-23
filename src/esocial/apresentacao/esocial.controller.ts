@@ -7,6 +7,7 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { Papel } from '../../auth/dominio/papel';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { BuscarConfiguracaoLancamentosEsocialUseCase } from '../aplicacao/casos-de-uso/buscar-configuracao-lancamentos-esocial.usecase';
 import { EfetuarLancamentoImportacaoEsocialUseCase } from '../aplicacao/casos-de-uso/efetuar-lancamento-importacao-esocial.usecase';
 import { ExcluirImportacaoEsocialUseCase } from '../aplicacao/casos-de-uso/excluir-importacao-esocial.usecase';
@@ -133,10 +134,7 @@ export class EsocialController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

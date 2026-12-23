@@ -9,6 +9,7 @@ import { Papel } from '../../auth/dominio/papel';
 import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
 import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { ArquivarDocumentoSocietarioUseCase } from '../aplicacao/casos-de-uso/arquivar-documento-societario.usecase';
 import { AtualizarBlocoSocietarioUseCase } from '../aplicacao/casos-de-uso/atualizar-bloco-societario.usecase';
 import { AtualizarDocumentoSocietarioUseCase } from '../aplicacao/casos-de-uso/atualizar-documento-societario.usecase';
@@ -264,17 +265,15 @@ export class DocumentosSocietariosController {
   }
 
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }
 
   private exigirPosseDeContador(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
-    if (usuarioAtual.contadorId !== empresa.contadorId) {
+    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
+    const ehPlataformaNaPropria = usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma';
+    if (usuarioAtual.papel !== Papel.SUPER_ADMIN && !ehContadorDono && !ehPlataformaNaPropria) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

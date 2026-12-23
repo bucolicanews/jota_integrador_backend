@@ -22,6 +22,7 @@ import {
   Empresa,
   EmpresasRepositorioPort,
 } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
+import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { ConsultarCcmeiUseCase } from '../aplicacao/casos-de-uso/consultar-ccmei.usecase';
 import { ObterUrlCcmeiUseCase } from '../aplicacao/casos-de-uso/obter-url-ccmei.usecase';
 import { EmitirCcmeiUseCase } from '../aplicacao/casos-de-uso/emitir-ccmei.usecase';
@@ -91,13 +92,7 @@ export class SerproController {
 
   /** Mesmo padrão de posse de EmpresasController -- contador dono ou usuário da própria empresa. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
-      return;
-    }
-    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
-    const ehDaPropriaEmpresa = usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id;
-
-    if (!ehContadorDono && !ehDaPropriaEmpresa) {
+    if (!temPosseDaEmpresa(usuarioAtual, empresa)) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

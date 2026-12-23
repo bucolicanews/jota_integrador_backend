@@ -44,10 +44,9 @@ export class AplicarConfiguracaoLancamentosPadraoController {
 
   /** Mesma regra de exigirPosseDeContador em PlanoContasController -- escrita no plano de contas é trabalho de escritório, não do empresário-cliente. */
   private exigirPosseDeContador(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (usuarioAtual.papel === Papel.SUPER_ADMIN) {
-      return;
-    }
-    if (usuarioAtual.contadorId !== empresa.contadorId) {
+    const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;
+    const ehPlataformaNaPropria = usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma';
+    if (usuarioAtual.papel !== Papel.SUPER_ADMIN && !ehContadorDono && !ehPlataformaNaPropria) {
       throw new ForbiddenException('Sem autoridade sobre esta empresa');
     }
   }

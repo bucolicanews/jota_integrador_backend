@@ -70,9 +70,14 @@ export class EmpresasController {
    * incluindo interna_plataforma) -- seletor de empresa do admin no Header. Com
    * `contadorId`, filtra igual ao contador (carteira de um só). Contador/operador sempre
    * usa o próprio vínculo do token, nunca o que vier na query.
+   *
+   * Sem `@Papeis(...)` de propósito -- o corpo já resolve pelo vínculo real
+   * (`usuarioAtual.contadorId`), nunca pelo nome do papel; uma lista fixa de nomes aqui
+   * bloqueava com 403 qualquer papel CUSTOMIZADO de escopo contador antes mesmo de chegar
+   * nessa checagem (sem conseguir listar a própria carteira, MenuLateral/Header nunca
+   * resolviam `empresaId`, nada de dado nenhum carregava).
    */
   @Get()
-  @Papeis(Papel.SUPER_ADMIN, Papel.CONTADOR_DONO, Papel.OPERADOR_CONTADOR)
   async listar(
     @Query('contadorId') contadorIdConsulta: string | undefined,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
@@ -93,14 +98,9 @@ export class EmpresasController {
    * contador dono/operador cai na própria "interna_contador" -- sem query params, resolvido
    * só pelo papel/vínculo do token (nunca pelo que o cliente informar).
    */
+  // Sem `@Papeis(...)` de propósito, mesmo motivo de `listar()` acima -- o corpo já resolve
+  // só por `escopo`/`contadorId` do token, nunca pelo nome do papel.
   @Get('interna')
-  @Papeis(
-    Papel.SUPER_ADMIN,
-    Papel.ADMIN_FINANCEIRO,
-    Papel.ADMIN_SUPORTE,
-    Papel.CONTADOR_DONO,
-    Papel.OPERADOR_CONTADOR,
-  )
   async obterInterna(@UsuarioAtual() usuarioAtual: UsuarioAutenticado): Promise<Empresa> {
     return this.obterEmpresaInterna.executar({
       escopo: usuarioAtual.escopo,

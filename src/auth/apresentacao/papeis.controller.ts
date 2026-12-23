@@ -3,6 +3,7 @@ import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/ap
 import { EscopoPapel, InfoPapel, Papel } from '../dominio/papel';
 import { FiltroDonoPapel, PERMISSOES_REPOSITORIO, Permissao, PermissoesRepositorioPort } from '../aplicacao/portas/permissoes-repositorio.port';
 import { USUARIOS_REPOSITORIO, UsuariosRepositorioPort } from '../aplicacao/portas/usuarios-repositorio.port';
+import { AplicarTetoPapelService } from '../aplicacao/servicos/aplicar-teto-papel.service';
 import { AtualizarPapelDto } from './dto/atualizar-papel.dto';
 import { CriarPapelDto } from './dto/criar-papel.dto';
 import { UsuarioAtual } from './decorators/usuario-atual.decorator';
@@ -35,6 +36,7 @@ export class PapeisController {
     @Inject(PERMISSOES_REPOSITORIO) private readonly permissoes: PermissoesRepositorioPort,
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresas: EmpresasRepositorioPort,
     @Inject(USUARIOS_REPOSITORIO) private readonly usuarios: UsuariosRepositorioPort,
+    private readonly aplicarTetoPapel: AplicarTetoPapelService,
   ) {}
 
   /**
@@ -144,6 +146,13 @@ export class PapeisController {
    * incompatível com o vínculo null daquela linha). CONTADOR_DONO edita o próprio papel
    * privado OU o de uma empresa-cliente da própria carteira (posse confirmada);
    * EMPRESARIO_DONO só o próprio.
+   *
+   * Depois de salvar o teto novo, resincroniza TODO usuário que já tem esse papel --
+   * revoga as concessões antigas e reaplica o teto atual (mesma lógica de
+   * AtualizarPapelUsuarioUseCase, só que disparada daqui em vez de uma troca de papel).
+   * Sem isso, editar o papel (ex: restringir "Operador Financeiro" só pra `tarefas`)
+   * nunca refletia em quem já tinha sido criado com ele -- usuário ficava preso com as
+   * permissões de quando foi criado/ajustado manualmente, por mais que o teto mudasse.
    */
   @Put(':id')
   @Papeis(Papel.SUPER_ADMIN, Papel.CONTADOR_DONO, Papel.EMPRESARIO_DONO)
@@ -161,7 +170,18 @@ export class PapeisController {
       permissaoIds: dto.permissaoIds ?? [],
     });
 
-    return (await this.permissoes.buscarPapelPorId(id))!;
+    const infoPapelAtualizado = (await this.permissoes.buscarPapelPorId(id))!;
+
+    const vinculos = await this.usuarios.listarVinculosComPapel(id);
+    for (const vinculo of vinculos) {
+      const concedidasAntes = await this.permissoes.listarPermissoesDoUsuario(vinculo.id);
+      for (const permissao of concedidasAntes) {
+        await this.permissoes.revogar(vinculo.id, permissao.id);
+      }
+      await this.aplicarTetoPapel.aplicar(infoPapelAtualizado, vinculo.contadorId, vinculo.empresaId, vinculo.id);
+    }
+
+    return infoPapelAtualizado;
   }
 
   /**

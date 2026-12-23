@@ -88,3 +88,34 @@ export function validarCnpj(cnpj: string): boolean {
 export function validarDocumentoEmpresa(documento: string, tipoPessoa: TipoPessoaEmpresa): boolean {
   return tipoPessoa === 'fisica' ? validarCpf(documento) : validarCnpj(documento);
 }
+
+/** Vínculo mínimo de quem está chamando -- mesmo formato de `UsuarioAutenticado`, sem acoplar Domain a Presentation. */
+export interface AtorComVinculo {
+  papel: string;
+  escopo: 'plataforma' | 'contador' | 'empresa';
+  contadorId: string | null;
+  empresaId: string | null;
+}
+
+/**
+ * Regra de posse sobre uma empresa -- antes desta função, cada controller tinha a própria
+ * cópia (mesma lógica, ~37 arquivos, confirmado por grep na string de erro). Única fonte de
+ * verdade a partir de agora.
+ *
+ * Simétrico pros 3 escopos: contador tem posse da própria carteira (e da própria
+ * `interna_contador`, mesma coluna `contadorId`); empresa tem posse de si mesma; plataforma
+ * (ADMIN_FINANCEIRO/ADMIN_SUPORTE, ou papel customizado de escopo plataforma criado por
+ * SUPER_ADMIN em /admin/papeis) tem posse da `interna_plataforma` -- a empresa interna da
+ * própria Jota, único registro estável desse tipo. Sem essa última linha, só o SUPER_ADMIN
+ * literal (não o escopo) via dado algum da própria plataforma.
+ */
+export function temPosseDaEmpresa(
+  ator: AtorComVinculo,
+  empresa: { id: string; contadorId: string; tipo: TipoEmpresa },
+): boolean {
+  if (ator.papel === 'SUPER_ADMIN') return true;
+  if (ator.contadorId !== null && ator.contadorId === empresa.contadorId) return true;
+  if (ator.empresaId !== null && ator.empresaId === empresa.id) return true;
+  if (ator.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma') return true;
+  return false;
+}
