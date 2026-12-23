@@ -209,9 +209,27 @@ export class AuthController {
     });
   }
 
-  /** Une "meus funcionários" (escopo contador) + "funcionários dos clientes" (escopo empresa) numa lista só -- o frontend agrupa visualmente por vínculo. */
+  /**
+   * Une "meus funcionários" (escopo contador) + "funcionários dos clientes" (escopo
+   * empresa) numa lista só -- o frontend agrupa visualmente por vínculo. Usado tanto por
+   * Gerenciar Usuários (dono gerencia o time) quanto por Tarefas (qualquer um -- dono OU
+   * operador, de sistema ou customizado -- lista a PRÓPRIA equipe pra atribuir tarefa).
+   * Por isso o `@Papeis` inclui os representantes de operador de cada escopo, e o corpo
+   * resolve por ESCOPO (nunca por nome de papel) qual time cada ator vê por padrão --
+   * só SUPER_ADMIN/CONTADOR_DONO têm os parâmetros de query pra escolher outro alvo
+   * (gerenciar time alheio continua exclusivo de dono, isso aqui só habilita a consulta
+   * básica "minha equipe").
+   */
   @Get('usuarios')
-  @Papeis(Papel.SUPER_ADMIN, Papel.CONTADOR_DONO, Papel.EMPRESARIO_DONO)
+  @Papeis(
+    Papel.SUPER_ADMIN,
+    Papel.CONTADOR_DONO,
+    Papel.EMPRESARIO_DONO,
+    Papel.OPERADOR_CONTADOR,
+    Papel.OPERADOR_EMPRESA,
+    Papel.ADMIN_FINANCEIRO,
+    Papel.ADMIN_SUPORTE,
+  )
   async listar(
     @Query('contadorId') contadorIdConsulta: string | undefined,
     @Query('empresaId') empresaIdConsulta: string | undefined,
@@ -219,11 +237,17 @@ export class AuthController {
     @Query('somenteProprio') somenteProprioConsulta: string | undefined,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<Usuario[]> {
-    if (usuarioAtual.papel === Papel.EMPRESARIO_DONO) {
+    if (usuarioAtual.escopo === 'empresa') {
       return this.listarUsuarios.executar({ contadorId: null, empresaIdUnico: usuarioAtual.empresaId });
     }
 
     if (usuarioAtual.papel === Papel.SUPER_ADMIN && plataformaConsulta === 'true') {
+      return this.listarUsuarios.executar({ contadorId: null, empresaIdUnico: null, plataforma: true });
+    }
+
+    // Plataforma não-SUPER_ADMIN (ADMIN_FINANCEIRO/ADMIN_SUPORTE/papel customizado) nunca
+    // escolhe outro alvo -- sempre a própria equipe da plataforma.
+    if (usuarioAtual.escopo === 'plataforma') {
       return this.listarUsuarios.executar({ contadorId: null, empresaIdUnico: null, plataforma: true });
     }
 
