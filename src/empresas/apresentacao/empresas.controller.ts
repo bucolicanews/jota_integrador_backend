@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -86,8 +85,14 @@ export class EmpresasController {
       return this.listarEmpresas.executar(contadorIdConsulta ?? null);
     }
 
+    // Sem contadorId (escopo plataforma que não é SUPER_ADMIN -- ADMIN_FINANCEIRO/
+    // ADMIN_SUPORTE/papel customizado) nunca teve carteira pra listar, só o workspace
+    // fixo (interna_plataforma, resolvido por /empresas/interna). Lista vazia em vez de
+    // erro -- mesmo padrão de "sem dado" usado no resto do sistema, "Carteira de
+    // Empresas" não deveria nem aparecer pra esse escopo, mas se aparecer (permissão
+    // concedida por engano) não trava a tela.
     if (!usuarioAtual.contadorId) {
-      throw new BadRequestException('Usuário sem contadorId vinculado');
+      return [];
     }
 
     return this.listarEmpresas.executar(usuarioAtual.contadorId);
