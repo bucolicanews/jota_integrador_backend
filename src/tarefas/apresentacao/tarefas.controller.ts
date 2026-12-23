@@ -512,6 +512,10 @@ export class TarefasController {
     if (usuarioAtual.papel === Papel.SUPER_ADMIN) return;
     if (usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId && empresa.tipo === 'interna_contador') return;
     if (usuarioAtual.empresaId !== null && usuarioAtual.empresaId === empresa.id) return;
+    // Doc do comentário da classe já dizia "plataforma sempre" -- faltava implementar:
+    // só o SUPER_ADMIN literal passava, ADMIN_FINANCEIRO/ADMIN_SUPORTE/papel customizado
+    // de escopo plataforma sempre caíam no 403 mesmo no próprio quadro da Jota.
+    if (usuarioAtual.escopo === 'plataforma' && empresa.tipo === 'interna_plataforma') return;
     throw new ForbiddenException('Sem autoridade sobre o quadro de tarefas desta empresa');
   }
 
