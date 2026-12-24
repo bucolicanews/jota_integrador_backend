@@ -30,5 +30,8 @@ import { LicencasRepositorioSupabase } from './infraestrutura/licencas.repositor
     ObterDashboardLicencasUseCase,
     ListarLicencasComStatusUseCase,
   ],
+  // ListarLicencasComStatusUseCase exportado pro módulo painel-licencas reaproveitar
+  // (agrega própria+carteira sem duplicar a lógica de status por licença).
+  exports: [ListarLicencasComStatusUseCase],
 })
 export class LicencasModule {}
