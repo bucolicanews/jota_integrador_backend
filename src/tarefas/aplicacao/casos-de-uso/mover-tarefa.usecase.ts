@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { AtorTarefa, usuarioPodeAgirNaTarefa } from '../../dominio/autorizacao-tarefa';
 import { NOTIFICACOES_REPOSITORIO, NotificacoesRepositorioPort } from '../portas/notificacoes-repositorio.port';
 import { QUADROS_TAREFAS_REPOSITORIO, QuadrosTarefasRepositorioPort } from '../portas/quadros-tarefas-repositorio.port';
 import { TAREFAS_REPOSITORIO, TarefasRepositorioPort } from '../portas/tarefas-repositorio.port';
@@ -28,12 +29,15 @@ export class MoverTarefaUseCase {
     empresaId: string,
     novaColunaId: string,
     novaOrdem: number,
-    movidoPor: string,
+    ator: AtorTarefa,
     responsavelId: string | null,
   ): Promise<void> {
     const tarefa = await this.tarefasRepositorio.obterPorId(tarefaId);
     if (!tarefa || tarefa.empresaId !== empresaId) {
       throw new NotFoundException('Tarefa não encontrada');
+    }
+    if (!usuarioPodeAgirNaTarefa(ator, tarefa)) {
+      throw new ForbiddenException('Sem autoridade sobre esta tarefa');
     }
 
     const novaColuna = await this.quadrosRepositorio.obterColunaPorId(novaColunaId);
@@ -57,11 +61,11 @@ export class MoverTarefaUseCase {
       tarefaId,
       colunaOrigemId,
       colunaDestinoId: novaColunaId,
-      movidoPor,
+      movidoPor: ator.id,
       responsavelId,
     });
 
-    if (novaColuna.ehFinal && tarefa.criadoPor !== movidoPor) {
+    if (novaColuna.ehFinal && tarefa.criadoPor !== ator.id) {
       await this.notificacoesRepositorio.criar({
         usuarioId: tarefa.criadoPor,
         tarefaId: tarefa.id,

@@ -101,6 +101,8 @@ export interface EventoFeedTarefas {
 export interface TarefasRepositorioPort {
   criar(dados: DadosNovaTarefa): Promise<Tarefa>;
   listarPorEmpresa(empresaId: string): Promise<Tarefa[]>;
+  /** Ids de tarefa (da empresa) em que esse usuário está na equipe (candidato) -- usado só pra filtrar a lista por visibilidade (dono vê tudo, atribuído vê a própria, isso cobre o resto). */
+  listarTarefaIdsDaEquipePorUsuario(empresaId: string, usuarioId: string): Promise<string[]>;
   obterPorId(id: string): Promise<Tarefa | null>;
   atualizar(id: string, dados: DadosAtualizarTarefa): Promise<void>;
   /** `quadroId` muda também -- tarefa pode migrar de quadro, não só de coluna dentro do mesmo. */

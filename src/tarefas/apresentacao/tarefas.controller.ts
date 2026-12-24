@@ -253,7 +253,7 @@ export class TarefasController {
   ): Promise<Tarefa[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarTarefas.executar(empresaId);
+    return this.listarTarefas.executar(empresaId, usuarioAtual);
   }
 
   @Post()
@@ -292,7 +292,7 @@ export class TarefasController {
   ): Promise<{ ok: true }> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    await this.atualizarTarefa.executar(id, empresaId, dto, usuarioAtual.id);
+    await this.atualizarTarefa.executar(id, empresaId, dto, usuarioAtual);
     return { ok: true };
   }
 
@@ -306,7 +306,7 @@ export class TarefasController {
   ): Promise<{ ok: true }> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    await this.moverTarefa.executar(id, empresaId, dto.colunaId, dto.ordem, usuarioAtual.id, dto.responsavelId ?? null);
+    await this.moverTarefa.executar(id, empresaId, dto.colunaId, dto.ordem, usuarioAtual, dto.responsavelId ?? null);
     return { ok: true };
   }
 
@@ -319,7 +319,7 @@ export class TarefasController {
   ): Promise<{ ok: true }> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    await this.excluirTarefa.executar(id, empresaId);
+    await this.excluirTarefa.executar(id, empresaId, usuarioAtual);
     return { ok: true };
   }
 
@@ -333,7 +333,7 @@ export class TarefasController {
   ): Promise<EventoFeedTarefas[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarFeedDaTarefa.executar(id, empresaId);
+    return this.listarFeedDaTarefa.executar(id, empresaId, usuarioAtual);
   }
 
   @Get(':id/historico')
@@ -345,7 +345,7 @@ export class TarefasController {
   ): Promise<MovimentoHistorico[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarHistoricoTarefa.executar(id, empresaId);
+    return this.listarHistoricoTarefa.executar(id, empresaId, usuarioAtual);
   }
 
   @Get(':id/comentarios')
@@ -357,7 +357,7 @@ export class TarefasController {
   ): Promise<ComentarioTarefa[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarComentariosTarefa.executar(id, empresaId);
+    return this.listarComentariosTarefa.executar(id, empresaId, usuarioAtual);
   }
 
   /** Sem checagem de posse de dono aqui -- a própria regra ("só o atribuído comenta") já é a autoridade real, aplicada dentro do usecase. */
@@ -413,7 +413,7 @@ export class TarefasController {
   ): Promise<MembroEquipeTarefa[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarEquipeTarefa.executar(id, empresaId);
+    return this.listarEquipeTarefa.executar(id, empresaId, usuarioAtual);
   }
 
   @Post(':id/equipe')
@@ -426,7 +426,7 @@ export class TarefasController {
   ): Promise<MembroEquipeTarefa> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.adicionarMembroEquipe.executar(id, empresaId, dto.usuarioId, usuarioAtual.id);
+    return this.adicionarMembroEquipe.executar(id, empresaId, dto.usuarioId, usuarioAtual);
   }
 
   @Delete(':id/equipe/:usuarioId')
@@ -439,7 +439,7 @@ export class TarefasController {
   ): Promise<{ ok: true }> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    await this.removerMembroEquipe.executar(id, empresaId, usuarioId);
+    await this.removerMembroEquipe.executar(id, empresaId, usuarioId, usuarioAtual);
     return { ok: true };
   }
 
@@ -463,7 +463,7 @@ export class TarefasController {
       id,
       empresaId,
       { nomeOriginal: arquivo.originalname, buffer: arquivo.buffer, contentType: arquivo.mimetype },
-      usuarioAtual.id,
+      usuarioAtual,
     );
   }
 
@@ -476,7 +476,7 @@ export class TarefasController {
   ): Promise<AnexoTarefa[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.listarAnexosTarefa.executar(id, empresaId);
+    return this.listarAnexosTarefa.executar(id, empresaId, usuarioAtual);
   }
 
   @Get(':id/anexos/:anexoId/url')
@@ -489,7 +489,7 @@ export class TarefasController {
   ): Promise<UrlAnexoTarefa> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseIsolada(usuarioAtual, empresa);
-    return this.obterUrlAnexoTarefa.executar(id, anexoId, empresaId);
+    return this.obterUrlAnexoTarefa.executar(id, anexoId, empresaId, usuarioAtual);
   }
 
   private async buscarEmpresaOuFalhar(empresaId: string): Promise<Empresa> {

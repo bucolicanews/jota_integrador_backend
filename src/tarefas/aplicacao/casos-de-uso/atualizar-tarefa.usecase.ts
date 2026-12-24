@@ -1,4 +1,5 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { AtorTarefa, usuarioPodeAgirNaTarefa } from '../../dominio/autorizacao-tarefa';
 import { DadosAtualizarTarefa, TAREFAS_REPOSITORIO, TarefasRepositorioPort } from '../portas/tarefas-repositorio.port';
 
 @Injectable()
@@ -14,10 +15,13 @@ export class AtualizarTarefaUseCase {
    * Ciclano"). Sem mudança de valor, nenhuma linha nova -- editar outro campo sem
    * tocar em atribuidoA não deveria gerar evento de atribuição no feed.
    */
-  async executar(id: string, empresaId: string, dados: DadosAtualizarTarefa, atribuidoPor: string): Promise<void> {
+  async executar(id: string, empresaId: string, dados: DadosAtualizarTarefa, ator: AtorTarefa): Promise<void> {
     const tarefa = await this.repositorio.obterPorId(id);
     if (!tarefa || tarefa.empresaId !== empresaId) {
       throw new NotFoundException('Tarefa não encontrada');
+    }
+    if (!usuarioPodeAgirNaTarefa(ator, tarefa)) {
+      throw new ForbiddenException('Sem autoridade sobre esta tarefa');
     }
 
     const atribuicaoMudou = dados.atribuidoA !== undefined && dados.atribuidoA !== tarefa.atribuidoA;
@@ -29,7 +33,7 @@ export class AtualizarTarefaUseCase {
         tarefaId: id,
         deUsuarioId: tarefa.atribuidoA,
         paraUsuarioId: dados.atribuidoA ?? null,
-        atribuidoPor,
+        atribuidoPor: ator.id,
       });
     }
   }

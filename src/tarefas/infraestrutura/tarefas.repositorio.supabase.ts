@@ -118,6 +118,16 @@ export class TarefasRepositorioSupabase implements TarefasRepositorioPort {
     return (data as LinhaTarefa[]).map((linha) => this.mapear(linha));
   }
 
+  async listarTarefaIdsDaEquipePorUsuario(empresaId: string, usuarioId: string): Promise<string[]> {
+    const { data, error } = await this.supabase.admin
+      .from('tarefas_equipe')
+      .select('tarefa_id, tarefas!inner(empresa_id)')
+      .eq('usuario_id', usuarioId)
+      .eq('tarefas.empresa_id', empresaId);
+    if (error) throw new InternalServerErrorException(`Falha ao listar equipe do usuário: ${error.message}`);
+    return (data as unknown as { tarefa_id: string }[]).map((linha) => linha.tarefa_id);
+  }
+
   async obterPorId(id: string): Promise<Tarefa | null> {
     const { data, error } = await this.supabase.admin.from('tarefas').select(COLUNAS_TAREFA).eq('id', id).maybeSingle();
     if (error) throw new InternalServerErrorException(`Falha ao buscar tarefa: ${error.message}`);
