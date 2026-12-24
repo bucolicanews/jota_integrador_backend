@@ -153,7 +153,7 @@ export class TarefasController {
   ): Promise<QuadroComColunas> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirDonoDoQuadro(usuarioAtual, empresa);
-    return this.criarQuadro.executar(empresaId, dto.nome);
+    return this.criarQuadro.executar(empresaId, dto.nome, dto.modeloId ?? null);
   }
 
   @Patch('quadros/:quadroId')

@@ -47,6 +47,13 @@ export interface GeracaoLicenca {
   geradoEm: string;
 }
 
+/** Ciclo já gerado (1 por licenças_geracoes) + se a tarefa dele está numa coluna eh_final -- base do dashboard Ativas/Atrasadas/Em Andamento/Concluídas por ano (ver ObterDashboardLicencasUseCase). */
+export interface CicloLicenca {
+  licencaId: string;
+  vencimentoReferente: string;
+  ehFinal: boolean;
+}
+
 /** Licença ativa pronta pro cron processar -- junta tudo que `LicencasRecorrenciaCron` precisa sem N+1 (empresa, pra decidir alerta do contador). */
 export interface LicencaParaProcessar extends Licenca {
   empresaTipo: 'cliente' | 'interna_contador' | 'interna_plataforma';
@@ -68,6 +75,8 @@ export interface LicencasRepositorioPort {
   obterGeracao(licencaId: string, vencimentoReferente: string): Promise<GeracaoLicenca | null>;
   registrarGeracao(licencaId: string, tarefaId: string, vencimentoReferente: string): Promise<void>;
   listarGeracoes(licencaId: string): Promise<GeracaoLicenca[]>;
+  /** Todo ciclo já gerado de toda licença da empresa (qualquer status de `ativo`) -- base do dashboard por ano. */
+  listarCiclosPorEmpresa(empresaId: string): Promise<CicloLicenca[]>;
 
   /** Idempotência do alerta -- separada da geração (ver comment on table licencas_alertas_enviados). */
   jaAlertou(licencaId: string, vencimentoReferente: string): Promise<boolean>;

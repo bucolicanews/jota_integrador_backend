@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
 import {
+  CicloLicenca,
   DadosAtualizarLicenca,
   DadosNovaLicenca,
   FrequenciaLicenca,
@@ -149,6 +150,41 @@ export class LicencasRepositorioSupabase implements LicencasRepositorioPort {
       .order('vencimento_referente', { ascending: false });
     if (error) throw new InternalServerErrorException(`Falha ao listar gerações: ${error.message}`);
     return (data as LinhaGeracao[]).map((linha) => this.mapearGeracao(linha));
+  }
+
+  /**
+   * 3 passos em vez de embed aninhado de 2 níveis (licencas_geracoes -> tarefas ->
+   * colunas_tarefas) -- mesmo raciocínio de listarParaProcessar: poucas centenas de
+   * ciclos no máximo por empresa, não compensa arriscar sintaxe de embed profunda do
+   * PostgREST que esta base ainda não usa em nenhum outro lugar.
+   */
+  async listarCiclosPorEmpresa(empresaId: string): Promise<CicloLicenca[]> {
+    const { data: geracoes, error: erroGeracoes } = await this.supabase.admin
+      .from('licencas_geracoes')
+      .select('licenca_id, vencimento_referente, tarefa_id, licencas!inner(empresa_id)')
+      .eq('licencas.empresa_id', empresaId);
+    if (erroGeracoes) throw new InternalServerErrorException(`Falha ao listar ciclos de licenças: ${erroGeracoes.message}`);
+    const linhasGeracao = (geracoes as unknown as { licenca_id: string; vencimento_referente: string; tarefa_id: string }[]) ?? [];
+    if (linhasGeracao.length === 0) return [];
+
+    const tarefaIds = [...new Set(linhasGeracao.map((linha) => linha.tarefa_id))];
+    const { data: tarefas, error: erroTarefas } = await this.supabase.admin.from('tarefas').select('id, coluna_id').in('id', tarefaIds);
+    if (erroTarefas) throw new InternalServerErrorException(`Falha ao buscar tarefas dos ciclos: ${erroTarefas.message}`);
+    const colunaIdPorTarefa = new Map((tarefas as { id: string; coluna_id: string }[]).map((t) => [t.id, t.coluna_id]));
+
+    const colunaIds = [...new Set([...colunaIdPorTarefa.values()])];
+    const { data: colunas, error: erroColunas } = await this.supabase.admin.from('colunas_tarefas').select('id, eh_final').in('id', colunaIds);
+    if (erroColunas) throw new InternalServerErrorException(`Falha ao buscar colunas dos ciclos: ${erroColunas.message}`);
+    const ehFinalPorColuna = new Map((colunas as { id: string; eh_final: boolean }[]).map((c) => [c.id, c.eh_final]));
+
+    return linhasGeracao.map((linha) => {
+      const colunaId = colunaIdPorTarefa.get(linha.tarefa_id);
+      return {
+        licencaId: linha.licenca_id,
+        vencimentoReferente: linha.vencimento_referente,
+        ehFinal: colunaId ? (ehFinalPorColuna.get(colunaId) ?? false) : false,
+      };
+    });
   }
 
   async jaAlertou(licencaId: string, vencimentoReferente: string): Promise<boolean> {

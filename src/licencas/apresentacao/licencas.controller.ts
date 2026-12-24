@@ -14,7 +14,9 @@ import { AtualizarLicencaUseCase } from '../aplicacao/casos-de-uso/atualizar-lic
 import { CriarLicencaUseCase } from '../aplicacao/casos-de-uso/criar-licenca.usecase';
 import { ExcluirLicencaUseCase } from '../aplicacao/casos-de-uso/excluir-licenca.usecase';
 import { ListarGeracoesLicencaUseCase } from '../aplicacao/casos-de-uso/listar-geracoes-licenca.usecase';
+import { LicencaComStatus, ListarLicencasComStatusUseCase } from '../aplicacao/casos-de-uso/listar-licencas-com-status.usecase';
 import { ListarLicencasUseCase } from '../aplicacao/casos-de-uso/listar-licencas.usecase';
+import { LinhaDashboardLicencas, ObterDashboardLicencasUseCase } from '../aplicacao/casos-de-uso/obter-dashboard-licencas.usecase';
 import { GeracaoLicenca, Licenca } from '../aplicacao/portas/licencas-repositorio.port';
 import { AtualizarLicencaDto } from './dto/atualizar-licenca.dto';
 import { CriarLicencaDto } from './dto/criar-licenca.dto';
@@ -38,7 +40,31 @@ export class LicencasController {
     private readonly atualizarLicenca: AtualizarLicencaUseCase,
     private readonly excluirLicenca: ExcluirLicencaUseCase,
     private readonly listarGeracoesLicenca: ListarGeracoesLicencaUseCase,
+    private readonly obterDashboardLicencas: ObterDashboardLicencasUseCase,
+    private readonly listarLicencasComStatus: ListarLicencasComStatusUseCase,
   ) {}
+
+  @Get('dashboard')
+  @ExigirPermissao('licencas:visualizar')
+  async dashboard(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<LinhaDashboardLicencas[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosseIsolada(usuarioAtual, empresa);
+    return this.obterDashboardLicencas.executar(empresaId);
+  }
+
+  @Get('com-status')
+  @ExigirPermissao('licencas:visualizar')
+  async comStatus(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<LicencaComStatus[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosseIsolada(usuarioAtual, empresa);
+    return this.listarLicencasComStatus.executar(empresaId);
+  }
 
   @Get()
   @ExigirPermissao('licencas:visualizar')
