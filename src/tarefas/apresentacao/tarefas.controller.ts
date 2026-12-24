@@ -45,6 +45,7 @@ import { ListarAnexosTarefaUseCase } from '../aplicacao/casos-de-uso/listar-anex
 import { ListarComentariosTarefaUseCase } from '../aplicacao/casos-de-uso/listar-comentarios-tarefa.usecase';
 import { ListarEquipeTarefaUseCase } from '../aplicacao/casos-de-uso/listar-equipe-tarefa.usecase';
 import { ListarFeedTarefasUseCase } from '../aplicacao/casos-de-uso/listar-feed-tarefas.usecase';
+import { ListarFeedDaTarefaUseCase } from '../aplicacao/casos-de-uso/listar-feed-da-tarefa.usecase';
 import { ListarHistoricoTarefaUseCase } from '../aplicacao/casos-de-uso/listar-historico-tarefa.usecase';
 import { ListarQuadrosUseCase } from '../aplicacao/casos-de-uso/listar-quadros.usecase';
 import { ListarTarefasUseCase } from '../aplicacao/casos-de-uso/listar-tarefas.usecase';
@@ -114,6 +115,7 @@ export class TarefasController {
     private readonly atualizarComentarioTarefa: AtualizarComentarioTarefaUseCase,
     private readonly excluirComentarioTarefa: ExcluirComentarioTarefaUseCase,
     private readonly listarFeedTarefas: ListarFeedTarefasUseCase,
+    private readonly listarFeedDaTarefa: ListarFeedDaTarefaUseCase,
     private readonly adicionarMembroEquipe: AdicionarMembroEquipeUseCase,
     private readonly removerMembroEquipe: RemoverMembroEquipeUseCase,
     private readonly listarEquipeTarefa: ListarEquipeTarefaUseCase,
@@ -319,6 +321,19 @@ export class TarefasController {
     this.exigirPosseIsolada(usuarioAtual, empresa);
     await this.excluirTarefa.executar(id, empresaId);
     return { ok: true };
+  }
+
+  /** Timeline única desta tarefa (comentário+anexo+movimentação+atribuição) -- painel de detalhe estilo EspoCRM, mesmo padrão de `feed()` acima (empresa inteira), só escopado a UMA tarefa. */
+  @Get(':id/feed')
+  @ExigirPermissao('tarefas:visualizar')
+  async feedDaTarefa(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<EventoFeedTarefas[]> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosseIsolada(usuarioAtual, empresa);
+    return this.listarFeedDaTarefa.executar(id, empresaId);
   }
 
   @Get(':id/historico')

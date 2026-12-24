@@ -18,6 +18,7 @@ import { ListarAnexosTarefaUseCase } from './aplicacao/casos-de-uso/listar-anexo
 import { ListarComentariosTarefaUseCase } from './aplicacao/casos-de-uso/listar-comentarios-tarefa.usecase';
 import { ListarEquipeTarefaUseCase } from './aplicacao/casos-de-uso/listar-equipe-tarefa.usecase';
 import { ListarFeedTarefasUseCase } from './aplicacao/casos-de-uso/listar-feed-tarefas.usecase';
+import { ListarFeedDaTarefaUseCase } from './aplicacao/casos-de-uso/listar-feed-da-tarefa.usecase';
 import { ListarHistoricoTarefaUseCase } from './aplicacao/casos-de-uso/listar-historico-tarefa.usecase';
 import { ListarNotificacoesUseCase } from './aplicacao/casos-de-uso/listar-notificacoes.usecase';
 import { ListarQuadrosUseCase } from './aplicacao/casos-de-uso/listar-quadros.usecase';
@@ -69,6 +70,7 @@ import { TarefasRepositorioSupabase } from './infraestrutura/tarefas.repositorio
     AtualizarComentarioTarefaUseCase,
     ExcluirComentarioTarefaUseCase,
     ListarFeedTarefasUseCase,
+    ListarFeedDaTarefaUseCase,
     AdicionarMembroEquipeUseCase,
     RemoverMembroEquipeUseCase,
     ListarEquipeTarefaUseCase,

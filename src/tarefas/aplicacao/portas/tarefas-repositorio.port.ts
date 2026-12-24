@@ -143,6 +143,8 @@ export interface TarefasRepositorioPort {
   }): Promise<void>;
   /** Todo o histórico de reatribuição das tarefas de UMA empresa -- usado só pelo feed. */
   listarAtribuicoesPorEmpresa(empresaId: string): Promise<AtribuicaoHistorico[]>;
+  /** Histórico de reatribuição de UMA tarefa -- usado pelo feed por tarefa (painel de detalhe). */
+  listarAtribuicoes(tarefaId: string): Promise<AtribuicaoHistorico[]>;
 
   adicionarMembroEquipe(tarefaId: string, usuarioId: string, adicionadoPor: string): Promise<MembroEquipeTarefa>;
   removerMembroEquipe(tarefaId: string, usuarioId: string): Promise<void>;

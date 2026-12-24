@@ -306,6 +306,16 @@ export class TarefasRepositorioSupabase implements TarefasRepositorioPort {
     if (error) throw new InternalServerErrorException(`Falha ao registrar atribuição: ${error.message}`);
   }
 
+  async listarAtribuicoes(tarefaId: string): Promise<AtribuicaoHistorico[]> {
+    const { data, error } = await this.supabase.admin
+      .from('tarefas_atribuicoes_historico')
+      .select(COLUNAS_ATRIBUICAO_HISTORICO)
+      .eq('tarefa_id', tarefaId)
+      .order('criado_em');
+    if (error) throw new InternalServerErrorException(`Falha ao listar atribuições: ${error.message}`);
+    return (data as LinhaAtribuicaoHistorico[]).map((linha) => this.mapearAtribuicaoHistorico(linha));
+  }
+
   async listarAtribuicoesPorEmpresa(empresaId: string): Promise<AtribuicaoHistorico[]> {
     const { data, error } = await this.supabase.admin
       .from('tarefas_atribuicoes_historico')
