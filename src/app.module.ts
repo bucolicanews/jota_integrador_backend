@@ -37,6 +37,7 @@ import { HistoricosModule } from './historicos/historicos.module';
 import { RelatoriosModule } from './relatorios/relatorios.module';
 import { ProtocolosModule } from './protocolos/protocolos.module';
 import { TarefasModule } from './tarefas/tarefas.module';
+import { LicencasModule } from './licencas/licencas.module';
 import { BancosModule } from './bancos/bancos.module';
 import { DescricoesExtratoModule } from './descricoes-extrato/descricoes-extrato.module';
 import { IdentificadoresExtratoModule } from './identificadores-extrato/identificadores-extrato.module';
@@ -110,6 +111,7 @@ import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-
     RelatoriosModule,
     ProtocolosModule,
     TarefasModule,
+    LicencasModule,
     BancosModule,
     DescricoesExtratoModule,
     IdentificadoresExtratoModule,

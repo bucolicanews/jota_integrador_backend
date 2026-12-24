@@ -76,7 +76,9 @@ import { TarefasRepositorioSupabase } from './infraestrutura/tarefas.repositorio
     ListarEquipeTarefaUseCase,
   ],
   // NOTIFICACOES_REPOSITORIO exportado pro AvisoInadimplenciaService (contratos/) reaproveitar
-  // o mesmo sino do Header em vez de duplicar um sistema de notificação in-app.
-  exports: [NOTIFICACOES_REPOSITORIO],
+  // o mesmo sino do Header em vez de duplicar um sistema de notificação in-app. QUADROS_TAREFAS_REPOSITORIO
+  // e CriarTarefaUseCase exportados pro módulo Licenças validar quadro/coluna e gerar a Tarefa do ciclo
+  // sem duplicar essa lógica (uma licença É uma tarefa recorrente, reaproveita o Kanban já existente).
+  exports: [NOTIFICACOES_REPOSITORIO, QUADROS_TAREFAS_REPOSITORIO, CriarTarefaUseCase],
 })
 export class TarefasModule {}
