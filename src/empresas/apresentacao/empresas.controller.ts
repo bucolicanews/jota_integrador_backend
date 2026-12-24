@@ -19,6 +19,7 @@ import { SupabaseAuthGuard } from '../../auth/apresentacao/guards/supabase-auth.
 import { UsuarioAutenticado } from '../../auth/apresentacao/tipos/requisicao-autenticada';
 import { ehPapelDePlataforma, Papel } from '../../auth/dominio/papel';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { RedisService } from '../../common/redis/redis.service';
 import { AtualizarCredenciaisEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-credenciais-empresa.usecase';
 import { AtualizarEmpresaUseCase } from '../aplicacao/casos-de-uso/atualizar-empresa.usecase';
 import { AtualizarModoAcessoSerproUseCase } from '../aplicacao/casos-de-uso/atualizar-modo-acesso-serpro.usecase';
@@ -57,6 +58,7 @@ export class EmpresasController {
     private readonly atualizarCredenciaisEmpresa: AtualizarCredenciaisEmpresaUseCase,
     private readonly obterCredenciaisEmpresa: ObterCredenciaisEmpresaUseCase,
     private readonly supabase: SupabaseService,
+    private readonly redis: RedisService,
   ) {}
 
   // POST / (criar empresa) mudou de dono -- agora é CadastroEmpresaController, que exige
@@ -211,9 +213,19 @@ export class EmpresasController {
     const empresa = await this.obterEmpresa.executar(id);
     this.exigirPosse(usuarioAtual, empresa);
 
+    // Cache de EXIBIÇÃO (useModulosLicenciados, decide o que o MenuLateral mostra) --
+    // TTL curto em vez de invalidação explícita, mesmo motivo/mesmo padrão de
+    // ListarPermissoesUsuarioUseCase. Nunca usado pra decisão de autorização de verdade.
+    const chaveCache = `modulos:empresa:${id}`;
+    const emCache = await this.redis.obter<string[]>(chaveCache);
+    if (emCache) return { modulos: emCache };
+
     const { data, error } = await this.supabase.admin.rpc('empresa_modulos_liberados', { p_empresa_id: id });
     if (error) throw new InternalServerErrorException(`Falha ao consultar módulos liberados: ${error.message}`);
-    return { modulos: (data as string[]) ?? [] };
+    const modulos = (data as string[]) ?? [];
+
+    await this.redis.definir(chaveCache, modulos, 30);
+    return { modulos };
   }
 
   /** Admin-only -- override aditivo sobre planos.modulos (via assinatura), só efeito em

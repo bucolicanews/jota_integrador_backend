@@ -6,6 +6,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AssinaturaAtivaInterceptor } from './assinaturas/apresentacao/interceptors/assinatura-ativa.interceptor';
 import { validate } from './common/config/env.validation';
 import { SupabaseModule } from './common/supabase/supabase.module';
+import { RedisModule } from './common/redis/redis.module';
 import { ModulosModule } from './common/modulos/modulos.module';
 import { UsuarioSistemaModule } from './common/usuario-sistema/usuario-sistema.module';
 import { AuditoriaModule } from './common/auditoria/auditoria.module';
@@ -78,6 +79,7 @@ import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-
     // Primeiro cron do sistema -- usado pelo módulo DAS (sincronização diária automática).
     ScheduleModule.forRoot(),
     SupabaseModule,
+    RedisModule,
     ModulosModule,
     UsuarioSistemaModule,
     AuditoriaModule,
