@@ -86,8 +86,11 @@ export class CriarContratoUseCase {
       }
     }
 
+    // empresaContraparteId é o próprio id da empresa vinculada -- mesma origem do valor
+    // que cliente.empresaVinculadaId, só que sem precisar de um registro em `clientes`.
+    const empresaVinculadaParaPlano = cliente?.empresaVinculadaId ?? dados.empresaContraparteId ?? null;
     const valorPlanoIncluido =
-      dados.incluirValorPlano && cliente?.empresaVinculadaId ? await this.obterValorPlanoAtivo.executar(cliente.empresaVinculadaId) : 0;
+      dados.incluirValorPlano && empresaVinculadaParaPlano ? await this.obterValorPlanoAtivo.executar(empresaVinculadaParaPlano) : 0;
     const valorTotalEfetivo = dados.valorTotal != null || valorPlanoIncluido > 0 ? (dados.valorTotal ?? 0) + valorPlanoIncluido : null;
 
     if (valorTotalEfetivo != null && valorTotalEfetivo > 0 && !dados.parcelamento) {

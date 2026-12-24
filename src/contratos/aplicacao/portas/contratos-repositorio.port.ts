@@ -115,13 +115,16 @@ export interface DadosNovoContrato {
 
 export interface DadosAtualizarContrato {
   titulo?: string;
+  clienteId?: string | null;
+  empresaContraparteId?: string | null;
   valoresTags?: Record<string, string>;
   conteudoRenderizado?: string;
-  // Só usados por RegistrarAditivoUseCase quando o aditivo troca valor/parcelamento --
-  // AtualizarContratoUseCase (edição livre de rascunho) nunca mexe nesses campos.
+  // Também usados por RegistrarAditivoUseCase quando o aditivo troca valor/parcelamento.
   valorTotal?: number | null;
   contaReceberId?: string | null;
   contaPagarId?: string | null;
+  incluirValorPlano?: boolean;
+  cobrancaBloqueioAutomatico?: boolean;
   // Só usado por ContratosInadimplenciaCron -- null "reseta" o aviso (ex: cliente quitou e
   // voltou a atrasar depois, precisa poder avisar de novo).
   avisoInadimplenciaEnviadoEm?: string | null;

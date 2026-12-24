@@ -330,11 +330,15 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
   async atualizarContrato(id: string, dados: DadosAtualizarContrato): Promise<void> {
     const campos: Record<string, unknown> = {};
     if (dados.titulo !== undefined) campos.titulo = dados.titulo;
+    if (dados.clienteId !== undefined) campos.cliente_id = dados.clienteId;
+    if (dados.empresaContraparteId !== undefined) campos.empresa_contraparte_id = dados.empresaContraparteId;
     if (dados.valoresTags !== undefined) campos.valores_tags = dados.valoresTags;
     if (dados.conteudoRenderizado !== undefined) campos.conteudo_renderizado = dados.conteudoRenderizado;
     if (dados.valorTotal !== undefined) campos.valor_total = dados.valorTotal;
     if (dados.contaReceberId !== undefined) campos.conta_receber_id = dados.contaReceberId;
     if (dados.contaPagarId !== undefined) campos.conta_pagar_id = dados.contaPagarId;
+    if (dados.incluirValorPlano !== undefined) campos.incluir_valor_plano = dados.incluirValorPlano;
+    if (dados.cobrancaBloqueioAutomatico !== undefined) campos.cobranca_bloqueio_automatico = dados.cobrancaBloqueioAutomatico;
     if (dados.avisoInadimplenciaEnviadoEm !== undefined) campos.aviso_inadimplencia_enviado_em = dados.avisoInadimplenciaEnviadoEm;
 
     const { error } = await this.supabase.admin.from('contratos_gerados').update(campos).eq('id', id);

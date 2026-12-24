@@ -102,11 +102,14 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
   async listarPorContador(contadorId: string): Promise<Empresa[]> {
     // Só empresas-cliente de verdade -- a empresa interna do próprio contador nunca aparece
     // misturada na carteira (ela não é um cliente, é a contabilidade do próprio contador).
+    // cnpj 'RETIRADA-%' marca empresa retirada manualmente (hard delete bloqueado por FK de
+    // auditoria imutável) -- nunca deve reaparecer em nenhuma lista/seletor.
     const { data, error } = await this.supabase.admin
       .from('empresas')
       .select(COLUNAS_SELECT)
       .eq('contador_id', contadorId)
       .eq('tipo', 'cliente')
+      .not('cnpj', 'like', 'RETIRADA-%')
       .order('razao_social', { ascending: true });
 
     if (error) {
@@ -127,6 +130,7 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     const { data, error } = await this.supabase.admin
       .from('empresas')
       .select(COLUNAS_SELECT)
+      .not('cnpj', 'like', 'RETIRADA-%')
       .order('razao_social', { ascending: true });
 
     if (error) {

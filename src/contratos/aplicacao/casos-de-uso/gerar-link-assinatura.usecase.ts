@@ -21,7 +21,8 @@ export class GerarLinkAssinaturaUseCase {
     }
 
     const configuracao = await this.repositorio.obterConfiguracao(empresaId);
-    const base = configuracao?.urlBaseAssinatura || '';
+    // Barra final salva na configuração (erro comum de digitação) gera "//assinar-contrato" -- removida aqui, não na gravação, pra cobrir configs já salvas assim.
+    const base = (configuracao?.urlBaseAssinatura || '').replace(/\/+$/, '');
     return { url: `${base}/assinar-contrato/${contrato.tokenAssinatura}` };
   }
 }

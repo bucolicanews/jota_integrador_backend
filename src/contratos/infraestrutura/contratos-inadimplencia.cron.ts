@@ -56,18 +56,34 @@ export class ContratosInadimplenciaCron {
   }
 
   private async processarContrato(contrato: ContratoGerado): Promise<void> {
-    if (!contrato.clienteId) return;
+    // Dois jeitos de chegar na empresa vinculada: via clientes.empresa_vinculada_id (caso
+    // de sempre, cliente tem nome/email/telefone próprios) ou direto via
+    // contrato.empresaContraparteId (cobrança interna -- contato vem da própria empresa,
+    // que não tem telefone cadastrado).
+    let destino: { nome: string; email: string | null; telefone: string | null; empresaVinculadaId: string } | null = null;
 
-    const cliente = await this.clientesRepositorio.obterPorId(contrato.clienteId);
-    if (!cliente?.empresaVinculadaId) return;
+    if (contrato.clienteId) {
+      const cliente = await this.clientesRepositorio.obterPorId(contrato.clienteId);
+      if (!cliente?.empresaVinculadaId) return;
+      destino = { nome: cliente.nome, email: cliente.email, telefone: cliente.telefone, empresaVinculadaId: cliente.empresaVinculadaId };
+    } else if (contrato.empresaContraparteId) {
+      destino = { nome: '', email: null, telefone: null, empresaVinculadaId: contrato.empresaContraparteId };
+    } else {
+      return;
+    }
 
-    const empresaVinculada = await this.empresasRepositorio.buscarPorId(cliente.empresaVinculadaId);
+    const empresaVinculada = await this.empresasRepositorio.buscarPorId(destino.empresaVinculadaId);
     if (!empresaVinculada || empresaVinculada.bloqueado) return; // já bloqueada -- nada a fazer aqui
+
+    if (!contrato.clienteId) {
+      destino.nome = empresaVinculada.razaoSocial;
+      destino.email = empresaVinculada.email;
+    }
 
     const parcelaVencida = contrato.contaReceberId ? await this.encontrarParcelaVencida(contrato.contaReceberId) : null;
     // incluirValorPlano=true -- o plano já está dentro dessa mesma parcela, checar a
     // assinatura separada seria contar o mesmo atraso duas vezes.
-    const assinaturaVencida = !contrato.incluirValorPlano && !(await this.assinaturasRepositorio.buscarAtivaPorEmpresa(cliente.empresaVinculadaId));
+    const assinaturaVencida = !contrato.incluirValorPlano && !(await this.assinaturasRepositorio.buscarAtivaPorEmpresa(destino.empresaVinculadaId));
 
     if (!parcelaVencida && !assinaturaVencida) {
       // Em dia agora -- limpa o aviso antigo pra poder avisar de novo se atrasar de novo depois.
@@ -82,7 +98,7 @@ export class ContratosInadimplenciaCron {
       : 'o plano/assinatura SERPRO desta empresa está vencido.';
 
     if (!contrato.avisoInadimplenciaEnviadoEm) {
-      await this.dispararAviso(contrato, cliente, cliente.empresaVinculadaId, motivo);
+      await this.dispararAviso(contrato, destino, destino.empresaVinculadaId, motivo);
       await this.contratosRepositorio.atualizarContrato(contrato.id, { avisoInadimplenciaEnviadoEm: new Date().toISOString() });
       return;
     }
@@ -91,11 +107,11 @@ export class ContratosInadimplenciaCron {
     if (diasDesdeAviso >= DIAS_CARENCIA_APOS_AVISO) {
       const executadoPor = await this.usuarioSistema.obterOuCriarId();
       await this.bloquearEmpresa.executar(
-        cliente.empresaVinculadaId,
+        destino.empresaVinculadaId,
         `Bloqueio automático por inadimplência -- contrato "${contrato.titulo}" (${motivo})`,
         executadoPor,
       );
-      this.logger.warn(`Empresa ${cliente.empresaVinculadaId} bloqueada automaticamente (contrato ${contrato.id}).`);
+      this.logger.warn(`Empresa ${destino.empresaVinculadaId} bloqueada automaticamente (contrato ${contrato.id}).`);
     }
   }
 
