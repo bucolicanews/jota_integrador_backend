@@ -101,6 +101,8 @@ import { TabelasTributariasRepositorioSupabase } from './infraestrutura/tabelas-
   // horária em ObterConfiguracaoFuncionarioUseCase (funcionarios é a fonte única).
   // CONFIGURACOES_LANCAMENTOS_FOLHA_REPOSITORIO -- módulo configuracao-lancamentos-padrao
   // (aplicar o mapeamento-padrão ao semear um plano de contas novo).
-  exports: [FUNCIONARIOS_REPOSITORIO, CONFIGURACOES_LANCAMENTOS_FOLHA_REPOSITORIO],
+  // FOLHA_PAGAMENTO_REPOSITORIO -- PainelFolhaModule lê o status da competência atual pra
+  // resumo do painel, mesmo padrão de PainelFiscalModule injetando DAS_REPOSITORIO direto.
+  exports: [FUNCIONARIOS_REPOSITORIO, CONFIGURACOES_LANCAMENTOS_FOLHA_REPOSITORIO, FOLHA_PAGAMENTO_REPOSITORIO],
 })
 export class FolhaPagamentoModule {}

@@ -51,6 +51,7 @@ import { PontoEletronicoModule } from './ponto-eletronico/ponto-eletronico.modul
 import { DasModule } from './das/das.module';
 import { PainelFiscalModule } from './painel-fiscal/painel-fiscal.module';
 import { PainelLicencasModule } from './painel-licencas/painel-licencas.module';
+import { PainelFolhaModule } from './painel-folha/painel-folha.module';
 import { CreditosAvulsosModule } from './creditos-avulsos/creditos-avulsos.module';
 import { PlanosRevendaCreditosAvulsosModule } from './planos-revenda-creditos-avulsos/planos-revenda-creditos-avulsos.module';
 import { SupabaseHooksModule } from './supabase-hooks/supabase-hooks.module';
@@ -127,6 +128,7 @@ import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-
     DasModule,
     PainelFiscalModule,
     PainelLicencasModule,
+    PainelFolhaModule,
     CreditosAvulsosModule,
     PlanosRevendaCreditosAvulsosModule,
     SupabaseHooksModule,
