@@ -20,8 +20,23 @@ export class RedisService implements OnModuleDestroy {
       this.client = null;
       return;
     }
-    this.client = new Redis(url, { lazyConnect: true, maxRetriesPerRequest: 1 });
-    this.client.on('error', (erro) => this.logger.warn(`Redis indisponível, seguindo sem cache: ${erro.message}`));
+    this.client = new Redis(url, {
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      // Sem Redis no ar, ioredis por padrão fica tentando reconectar pra sempre (log de erro
+      // a cada tentativa). 3 tentativas e desiste -- client fica parado, obter/definir já
+      // tratam client indisponível como no-op.
+      retryStrategy: (tentativa) => (tentativa > 3 ? null : Math.min(tentativa * 500, 2000)),
+    });
+    let avisado = false;
+    this.client.on('error', (erro) => {
+      if (avisado) return;
+      avisado = true;
+      this.logger.warn(`Redis indisponível, seguindo sem cache: ${erro.message}`);
+    });
+    this.client.on('connect', () => {
+      avisado = false;
+    });
   }
 
   async obter<T>(chave: string): Promise<T | null> {
