@@ -5,11 +5,15 @@ import { DadosExtraidosComprovante } from '../../dominio/dados-extraidos-comprov
 import { LlmProviderPort } from '../../aplicacao/portas/llm-provider.port';
 import { JSON_SCHEMA_EXTRACAO_COMPROVANTE, PROMPT_EXTRACAO_COMPROVANTE } from './schema-extracao-comprovante';
 
+const MODELO_DEFAULT = 'claude-sonnet-5-5';
+
 export class AnthropicLlmProviderAdapter implements LlmProviderPort {
   private readonly client: Anthropic;
+  private readonly modelo: string;
 
-  constructor(chaveApiDecifrada: string) {
+  constructor(chaveApiDecifrada: string, modelo?: string | null) {
     this.client = new Anthropic({ apiKey: chaveApiDecifrada });
+    this.modelo = modelo || MODELO_DEFAULT;
   }
 
   async extrairDadosComprovante(arquivo: Buffer, mimeType: string): Promise<DadosExtraidosComprovante> {
@@ -19,7 +23,7 @@ export class AnthropicLlmProviderAdapter implements LlmProviderPort {
         : ({ type: 'image', source: { type: 'base64', media_type: mimeType as 'image/jpeg' | 'image/png', data: arquivo.toString('base64') } } as const);
 
     const mensagem = await this.client.messages.parse({
-      model: 'claude-sonnet-5-5',
+      model: this.modelo,
       max_tokens: 1024,
       messages: [{ role: 'user', content: [bloco, { type: 'text', text: PROMPT_EXTRACAO_COMPROVANTE }] }],
       output_config: { format: jsonSchemaOutputFormat(JSON_SCHEMA_EXTRACAO_COMPROVANTE) },

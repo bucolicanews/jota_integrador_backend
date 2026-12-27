@@ -9,28 +9,35 @@ import { ExigirModulo } from '../../common/modulos/exigir-modulo.decorator';
 import { ModulosGuard } from '../../common/modulos/modulos.guard';
 import { Empresa, EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
-import { ConfiguracaoAgenteParaExibicao, ObterConfiguracaoAgenteUseCase } from '../aplicacao/casos-de-uso/obter-configuracao-agente.usecase';
-import { SalvarConfiguracaoAgenteUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-agente.usecase';
+import { AtualizarConfiguracaoLlmUseCase } from '../aplicacao/casos-de-uso/atualizar-configuracao-llm.usecase';
+import { CriarConfiguracaoLlmUseCase } from '../aplicacao/casos-de-uso/criar-configuracao-llm.usecase';
 import { GerarCodigoVinculoTelegramUseCase } from '../aplicacao/casos-de-uso/gerar-codigo-vinculo-telegram.usecase';
+import { ListarConfiguracoesLlmUseCase, ConfiguracaoLlmParaExibicao } from '../aplicacao/casos-de-uso/listar-configuracoes-llm.usecase';
 import { ListarMapeamentosCategoriaUseCase } from '../aplicacao/casos-de-uso/listar-mapeamentos-categoria.usecase';
-import { SalvarMapeamentoCategoriaUseCase } from '../aplicacao/casos-de-uso/salvar-mapeamento-categoria.usecase';
+import { ObterConfiguracaoAgenteEmpresaUseCase } from '../aplicacao/casos-de-uso/obter-configuracao-agente-empresa.usecase';
+import { ReordenarConfiguracoesLlmUseCase } from '../aplicacao/casos-de-uso/reordenar-configuracoes-llm.usecase';
+import { RemoverConfiguracaoLlmUseCase } from '../aplicacao/casos-de-uso/remover-configuracao-llm.usecase';
 import { RemoverMapeamentoCategoriaUseCase } from '../aplicacao/casos-de-uso/remover-mapeamento-categoria.usecase';
+import { SalvarConfiguracaoAgenteEmpresaUseCase } from '../aplicacao/casos-de-uso/salvar-configuracao-agente-empresa.usecase';
+import { SalvarMapeamentoCategoriaUseCase } from '../aplicacao/casos-de-uso/salvar-mapeamento-categoria.usecase';
+import { ConfiguracaoAgenteEmpresa, ConfiguracaoLlmEmpresa } from '../dominio/configuracao-agente-comprovantes';
 import { MapeamentoCategoriaConta } from '../aplicacao/portas/mapeamentos-categoria-conta-repositorio.port';
+import { AtualizarConfiguracaoLlmDto } from './dto/atualizar-configuracao-llm.dto';
+import { CriarConfiguracaoLlmDto } from './dto/criar-configuracao-llm.dto';
+import { ReordenarConfiguracoesLlmDto } from './dto/reordenar-configuracoes-llm.dto';
 import { SalvarConfiguracaoAgenteDto } from './dto/salvar-configuracao-agente.dto';
 import { SalvarMapeamentoCategoriaDto } from './dto/salvar-mapeamento-categoria.dto';
 
 /**
  * Tela de configuração self-service: empresa, contador dono, ou plataforma configuram o
- * provedor de LLM + vínculo Telegram da PRÓPRIA empresa -- gate de posse é `temPosseDaEmpresa`
- * (mesmo nível de `visualizar` do resto do sistema), não o `exigirPosseDeContador` mais
- * restrito usado em contas_a_pagar (lá é trabalho de escritório contábil; aqui é o próprio
- * dono/empresário quem configura). `@ExigirModulo('agente_comprovantes')` é quem decide se a
- * empresa tem direito -- admin libera por plano/contador/empresa, mesmo mecanismo de
- * 'fiscal_basico' etc.
+ * agente da PRÓPRIA empresa -- gate de posse é `temPosseDaEmpresa` (mesmo nível de
+ * `visualizar` do resto do sistema), não o `exigirPosseDeContador` mais restrito usado em
+ * contas_a_pagar. `@ExigirModulo('agente_comprovantes')` decide se a empresa tem direito --
+ * admin libera por plano/contador/empresa.
  *
- * Envio/revisão de comprovante (upload, Telegram, confirmar/rejeitar) fica em
- * `AgenteComprovantesRevisaoController` -- substituiu o endpoint temporário
- * `testar-extracao` da Fase 1, que não existe mais.
+ * `/configuracao` é só o nível empresa (conta padrão + liga/desliga) -- a cadeia de
+ * provedores de LLM (Fase 4: múltiplos, com ordem de fallback) vive em `/provedores-llm`.
+ * Envio/revisão de comprovante fica em `AgenteComprovantesRevisaoController`.
  */
 @Controller('empresas/:empresaId/agente-comprovantes')
 @UseGuards(SupabaseAuthGuard, PapeisGuard, PermissoesGuard, ModulosGuard)
@@ -38,20 +45,25 @@ import { SalvarMapeamentoCategoriaDto } from './dto/salvar-mapeamento-categoria.
 export class AgenteComprovantesConfiguracaoController {
   constructor(
     @Inject(EMPRESAS_REPOSITORIO) private readonly empresasRepositorio: EmpresasRepositorioPort,
-    private readonly obterConfiguracao: ObterConfiguracaoAgenteUseCase,
-    private readonly salvarConfiguracao: SalvarConfiguracaoAgenteUseCase,
+    private readonly obterConfiguracaoEmpresa: ObterConfiguracaoAgenteEmpresaUseCase,
+    private readonly salvarConfiguracaoEmpresa: SalvarConfiguracaoAgenteEmpresaUseCase,
     private readonly gerarCodigoVinculo: GerarCodigoVinculoTelegramUseCase,
     private readonly listarMapeamentos: ListarMapeamentosCategoriaUseCase,
     private readonly salvarMapeamento: SalvarMapeamentoCategoriaUseCase,
     private readonly removerMapeamento: RemoverMapeamentoCategoriaUseCase,
+    private readonly listarConfiguracoesLlm: ListarConfiguracoesLlmUseCase,
+    private readonly criarConfiguracaoLlm: CriarConfiguracaoLlmUseCase,
+    private readonly atualizarConfiguracaoLlm: AtualizarConfiguracaoLlmUseCase,
+    private readonly removerConfiguracaoLlm: RemoverConfiguracaoLlmUseCase,
+    private readonly reordenarConfiguracoesLlm: ReordenarConfiguracoesLlmUseCase,
   ) {}
 
   @Get('configuracao')
   @ExigirPermissao('agente_comprovantes:visualizar')
-  async obter(@Param('empresaId', ParseUUIDPipe) empresaId: string, @UsuarioAtual() usuarioAtual: UsuarioAutenticado): Promise<ConfiguracaoAgenteParaExibicao | null> {
+  async obter(@Param('empresaId', ParseUUIDPipe) empresaId: string, @UsuarioAtual() usuarioAtual: UsuarioAutenticado): Promise<ConfiguracaoAgenteEmpresa | null> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.obterConfiguracao.executar(empresaId);
+    return this.obterConfiguracaoEmpresa.executar(empresaId);
   }
 
   @Patch('configuracao')
@@ -64,10 +76,8 @@ export class AgenteComprovantesConfiguracaoController {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
 
-    await this.salvarConfiguracao.executar({
+    await this.salvarConfiguracaoEmpresa.executar({
       empresaId,
-      provedorLlm: dto.provedorLlm,
-      chaveApi: dto.chaveApi,
       contaCaixaBancoPadraoId: dto.contaCaixaBancoPadraoId ?? null,
       ativo: dto.ativo,
       atualizadoPor: usuarioAtual.id,
@@ -76,12 +86,79 @@ export class AgenteComprovantesConfiguracaoController {
     return { ok: true };
   }
 
-  @Post('telegram/gerar-codigo')
-  @ExigirPermissao('agente_comprovantes:editar')
-  async gerarCodigo(@Param('empresaId', ParseUUIDPipe) empresaId: string, @UsuarioAtual() usuarioAtual: UsuarioAutenticado) {
+  @Get('provedores-llm')
+  @ExigirPermissao('agente_comprovantes:visualizar')
+  async listarProvedores(@Param('empresaId', ParseUUIDPipe) empresaId: string, @UsuarioAtual() usuarioAtual: UsuarioAutenticado): Promise<ConfiguracaoLlmParaExibicao[]> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosse(usuarioAtual, empresa);
-    return this.gerarCodigoVinculo.executar(empresaId, usuarioAtual.id);
+    return this.listarConfiguracoesLlm.executar(empresaId);
+  }
+
+  @Post('provedores-llm')
+  @ExigirPermissao('agente_comprovantes:editar')
+  async criarProvedor(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: CriarConfiguracaoLlmDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoLlmEmpresa> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.criarConfiguracaoLlm.executar({
+      empresaId,
+      provedorLlm: dto.provedorLlm,
+      modelo: dto.modelo ?? null,
+      chaveApi: dto.chaveApi,
+      atualizadoPor: usuarioAtual.id,
+    });
+  }
+
+  // Precisa vir ANTES de 'provedores-llm/:id' -- Nest casa rotas na ordem de declaração pro
+  // mesmo verbo (PATCH); 'reordenar' depois do :id faria o Nest tratar "reordenar" como id.
+  @Patch('provedores-llm/reordenar')
+  @ExigirPermissao('agente_comprovantes:editar')
+  async reordenarProvedores(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: ReordenarConfiguracoesLlmDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.reordenarConfiguracoesLlm.executar(empresaId, dto.itens);
+    return { ok: true };
+  }
+
+  @Patch('provedores-llm/:id')
+  @ExigirPermissao('agente_comprovantes:editar')
+  async atualizarProvedor(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AtualizarConfiguracaoLlmDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<ConfiguracaoLlmEmpresa> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    return this.atualizarConfiguracaoLlm.executar({
+      id,
+      empresaId,
+      provedorLlm: dto.provedorLlm,
+      modelo: dto.modelo,
+      chaveApi: dto.chaveApi,
+      ativo: dto.ativo,
+      atualizadoPor: usuarioAtual.id,
+    });
+  }
+
+  @Delete('provedores-llm/:id')
+  @ExigirPermissao('agente_comprovantes:editar')
+  async removerProvedor(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    await this.removerConfiguracaoLlm.executar(id, empresaId);
+    return { ok: true };
   }
 
   @Get('mapeamentos')

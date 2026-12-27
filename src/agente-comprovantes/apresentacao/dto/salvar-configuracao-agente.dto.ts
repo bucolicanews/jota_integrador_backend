@@ -1,15 +1,6 @@
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MinLength } from 'class-validator';
-import { PROVEDORES_LLM, ProvedorLlm } from '../../dominio/configuracao-agente-comprovantes';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 
 export class SalvarConfiguracaoAgenteDto {
-  @IsIn(PROVEDORES_LLM)
-  provedorLlm!: ProvedorLlm;
-
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  chaveApi?: string;
-
   @IsOptional()
   @IsUUID()
   contaCaixaBancoPadraoId?: string | null;

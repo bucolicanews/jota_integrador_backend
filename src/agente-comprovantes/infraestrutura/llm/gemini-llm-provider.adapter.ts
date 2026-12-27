@@ -4,18 +4,22 @@ import { DadosExtraidosComprovante } from '../../dominio/dados-extraidos-comprov
 import { LlmProviderPort } from '../../aplicacao/portas/llm-provider.port';
 import { PROMPT_EXTRACAO_COMPROVANTE } from './schema-extracao-comprovante';
 
+const MODELO_DEFAULT = 'gemini-3.8-flash';
+
 export class GeminiLlmProviderAdapter implements LlmProviderPort {
   private readonly client: GoogleGenAI;
+  private readonly modelo: string;
 
-  constructor(chaveApiDecifrada: string) {
+  constructor(chaveApiDecifrada: string, modelo?: string | null) {
     this.client = new GoogleGenAI({ apiKey: chaveApiDecifrada });
+    this.modelo = modelo || MODELO_DEFAULT;
   }
 
   async extrairDadosComprovante(arquivo: Buffer, mimeType: string): Promise<DadosExtraidosComprovante> {
     const parteArquivo = createPartFromBase64(arquivo.toString('base64'), mimeType);
 
     const resposta = await this.client.models.generateContent({
-      model: 'gemini-3.8-flash',
+      model: this.modelo,
       contents: [{ role: 'user', parts: [{ text: PROMPT_EXTRACAO_COMPROVANTE }, parteArquivo] }],
       config: {
         responseMimeType: 'application/json',

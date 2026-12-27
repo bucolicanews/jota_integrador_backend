@@ -9,6 +9,6 @@ export interface LlmProviderPort {
 export const LLM_PROVIDER_FACTORY = Symbol('LLM_PROVIDER_FACTORY');
 
 export interface LlmProviderFactoryPort {
-  /** Instancia o adapter certo pro provedor, com a chave já decifrada -- nunca cacheada entre empresas (chave muda por tenant). */
-  obter(provedor: ProvedorLlm, chaveApiDecifrada: string): LlmProviderPort;
+  /** Instancia o adapter certo pro provedor, com a chave já decifrada -- nunca cacheada entre empresas (chave muda por tenant). `modelo` null/undefined usa o default hardcoded do adapter. */
+  obter(provedor: ProvedorLlm, chaveApiDecifrada: string, modelo?: string | null): LlmProviderPort;
 }

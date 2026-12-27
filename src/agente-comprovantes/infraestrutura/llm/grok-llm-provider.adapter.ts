@@ -5,11 +5,15 @@ import { LlmProviderPort } from '../../aplicacao/portas/llm-provider.port';
 import { JSON_SCHEMA_EXTRACAO_COMPROVANTE, PROMPT_EXTRACAO_COMPROVANTE } from './schema-extracao-comprovante';
 
 /** Grok (xAI) é servido via SDK da OpenAI com baseURL própria -- mesmo contrato de responses.create. */
+const MODELO_DEFAULT = 'grok-4.7';
+
 export class GrokLlmProviderAdapter implements LlmProviderPort {
   private readonly client: OpenAI;
+  private readonly modelo: string;
 
-  constructor(chaveApiDecifrada: string) {
+  constructor(chaveApiDecifrada: string, modelo?: string | null) {
     this.client = new OpenAI({ apiKey: chaveApiDecifrada, baseURL: 'https://api.x.ai/v1' });
+    this.modelo = modelo || MODELO_DEFAULT;
   }
 
   async extrairDadosComprovante(arquivo: Buffer, mimeType: string): Promise<DadosExtraidosComprovante> {
@@ -20,7 +24,7 @@ export class GrokLlmProviderAdapter implements LlmProviderPort {
         : ({ type: 'input_image' as const, image_url: `data:${mimeType};base64,${base64}` });
 
     const resposta = await this.client.responses.create({
-      model: 'grok-4.7',
+      model: this.modelo,
       input: [{ role: 'user', content: [conteudoArquivo, { type: 'input_text', text: PROMPT_EXTRACAO_COMPROVANTE }] }],
       text: { format: { type: 'json_schema', name: 'extracao_comprovante', schema: JSON_SCHEMA_EXTRACAO_COMPROVANTE, strict: true } },
     });
