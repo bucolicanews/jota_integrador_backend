@@ -7,7 +7,8 @@ export type OrigemLancamento =
   | 'das'
   | 'notas_fiscais'
   | 'esocial'
-  | 'estorno';
+  | 'estorno'
+  | 'comprovante_telegram';
 
 export const ORIGENS_LANCAMENTO: OrigemLancamento[] = [
   'manual',
@@ -19,6 +20,7 @@ export const ORIGENS_LANCAMENTO: OrigemLancamento[] = [
   'notas_fiscais',
   'esocial',
   'estorno',
+  'comprovante_telegram',
 ];
 
 export type TipoPartida = 'debito' | 'credito';

@@ -65,6 +65,7 @@ import { ConsultaCnpjModule } from './consulta-cnpj/consulta-cnpj.module';
 import { EsocialModule } from './esocial/esocial.module';
 import { FolhaPagamentoModule } from './folha-pagamento/folha-pagamento.module';
 import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-padrao/configuracao-lancamentos-padrao.module';
+import { AgenteComprovantesModule } from './agente-comprovantes/agente-comprovantes.module';
 
 @Module({
   imports: [
@@ -142,6 +143,7 @@ import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-
     EsocialModule,
     FolhaPagamentoModule,
     ConfiguracaoLancamentosPadraoModule,
+    AgenteComprovantesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

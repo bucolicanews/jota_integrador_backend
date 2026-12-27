@@ -42,6 +42,10 @@ export const MODULOS_LICENCIAVEIS = [
   // (EFD ICMS/IPI), SPED Contábil (ECD) e SPED Contribuições (EFD PIS/COFINS) sempre
   // liberados/revogados em conjunto, nunca granular por obrigação.
   'sped',
+  // Agente de Comprovantes via Telegram (2026-12-27) -- leitura de comprovante por LLM,
+  // propõe lançamento, exige confirmação humana antes de postar. Backend gate real é
+  // @ExigirModulo('agente_comprovantes') em agente-comprovantes-configuracao.controller.ts.
+  'agente_comprovantes',
 ] as const;
 
 /** Regra de negócio pura -- mesmo que o CHECK do banco já garanta, revalidar aqui (Zero Trust, docs/SEGURANCA.md). */
