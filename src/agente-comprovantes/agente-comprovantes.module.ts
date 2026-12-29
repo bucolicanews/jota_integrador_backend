@@ -26,6 +26,7 @@ import { CONFIGURACOES_LLM_REPOSITORIO } from './aplicacao/portas/configuracoes-
 import { LLM_PROVIDER_FACTORY } from './aplicacao/portas/llm-provider.port';
 import { MAPEAMENTOS_CATEGORIA_CONTA_REPOSITORIO } from './aplicacao/portas/mapeamentos-categoria-conta-repositorio.port';
 import { TELEGRAM_VINCULOS_REPOSITORIO } from './aplicacao/portas/telegram-vinculos-repositorio.port';
+import { ListarModelosLlmService } from '../common/llm/listar-modelos-llm.service';
 import { AgenteComprovantesConfiguracaoController } from './apresentacao/agente-comprovantes-configuracao.controller';
 import { AgenteComprovantesRevisaoController } from './apresentacao/agente-comprovantes-revisao.controller';
 import { TelegramWebhookController } from './apresentacao/telegram-webhook.controller';
@@ -70,6 +71,7 @@ import { TelegramVinculosRepositorioSupabase } from './infraestrutura/telegram-v
     ReclassificarComprovanteUseCase,
     ListarComprovantesUseCase,
     ProcessarMensagemTelegramUseCase,
+    ListarModelosLlmService,
   ],
 })
 export class AgenteComprovantesModule {}

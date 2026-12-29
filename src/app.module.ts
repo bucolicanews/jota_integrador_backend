@@ -66,6 +66,7 @@ import { EsocialModule } from './esocial/esocial.module';
 import { FolhaPagamentoModule } from './folha-pagamento/folha-pagamento.module';
 import { ConfiguracaoLancamentosPadraoModule } from './configuracao-lancamentos-padrao/configuracao-lancamentos-padrao.module';
 import { AgenteComprovantesModule } from './agente-comprovantes/agente-comprovantes.module';
+import { AgentesIaModule } from './agentes-ia/agentes-ia.module';
 
 @Module({
   imports: [
@@ -144,6 +145,7 @@ import { AgenteComprovantesModule } from './agente-comprovantes/agente-comprovan
     FolhaPagamentoModule,
     ConfiguracaoLancamentosPadraoModule,
     AgenteComprovantesModule,
+    AgentesIaModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

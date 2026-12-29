@@ -22,11 +22,13 @@ import { SalvarConfiguracaoAgenteEmpresaUseCase } from '../aplicacao/casos-de-us
 import { SalvarMapeamentoCategoriaUseCase } from '../aplicacao/casos-de-uso/salvar-mapeamento-categoria.usecase';
 import { ConfiguracaoAgenteEmpresa, ConfiguracaoLlmEmpresa } from '../dominio/configuracao-agente-comprovantes';
 import { MapeamentoCategoriaConta } from '../aplicacao/portas/mapeamentos-categoria-conta-repositorio.port';
+import { ListarModelosLlmService } from '../../common/llm/listar-modelos-llm.service';
 import { AtualizarConfiguracaoLlmDto } from './dto/atualizar-configuracao-llm.dto';
 import { CriarConfiguracaoLlmDto } from './dto/criar-configuracao-llm.dto';
 import { ReordenarConfiguracoesLlmDto } from './dto/reordenar-configuracoes-llm.dto';
 import { SalvarConfiguracaoAgenteDto } from './dto/salvar-configuracao-agente.dto';
 import { SalvarMapeamentoCategoriaDto } from './dto/salvar-mapeamento-categoria.dto';
+import { TestarChaveLlmDto } from './dto/testar-chave-llm.dto';
 
 /**
  * Tela de configuração self-service: empresa, contador dono, ou plataforma configuram o
@@ -56,7 +58,22 @@ export class AgenteComprovantesConfiguracaoController {
     private readonly atualizarConfiguracaoLlm: AtualizarConfiguracaoLlmUseCase,
     private readonly removerConfiguracaoLlm: RemoverConfiguracaoLlmUseCase,
     private readonly reordenarConfiguracoesLlm: ReordenarConfiguracoesLlmUseCase,
+    private readonly listarModelosLlm: ListarModelosLlmService,
   ) {}
+
+  /** Conecta no provedor com a chave informada e devolve os modelos reais disponíveis -- valida a chave antes de cadastrar um provedor na cadeia. */
+  @Post('provedores-llm/testar-chave')
+  @ExigirPermissao('agente_comprovantes:editar')
+  async testarChaveProvedor(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Body() dto: TestarChaveLlmDto,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ modelos: string[] }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosse(usuarioAtual, empresa);
+    const modelos = await this.listarModelosLlm.executar(dto.provedorLlm, dto.chaveApi);
+    return { modelos };
+  }
 
   @Get('configuracao')
   @ExigirPermissao('agente_comprovantes:visualizar')
