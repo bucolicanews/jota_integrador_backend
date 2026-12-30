@@ -6,7 +6,7 @@ import { CriarContaReceberUseCase } from '../../../contas-a-receber/aplicacao/ca
 import { gerarParcelas, ModoParcelamento } from '../../../contas-a-receber/dominio/conta-receber';
 import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
-import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
+import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas, resolverTagsDeBlocos } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratoGerado, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
 import { ObterValorPlanoAtivoService } from './obter-valor-plano-ativo.service';
 
@@ -99,6 +99,7 @@ export class CriarContratoUseCase {
 
     const contadorEmissor = empresa.tipo === 'interna_contador' ? await this.contadores.buscarPorId(empresa.contadorId) : null;
     const dadosEmpresaTags = resolverDadosEmpresaParaTags(empresa, contadorEmissor);
+    const tagsBlocos = resolverTagsDeBlocos(await this.repositorio.listarBlocosPorEmpresa(dados.empresaId));
 
     let nomeContraparte: string;
     let valoresTags: Record<string, string>;
@@ -117,7 +118,7 @@ export class CriarContratoUseCase {
           primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
         },
       );
-      valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas };
+      valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas, ...tagsBlocos };
     } else {
       const empresaContraparte = await this.empresas.buscarPorId(dados.empresaContraparteId!);
       if (!empresaContraparte) {
@@ -134,7 +135,7 @@ export class CriarContratoUseCase {
           primeiroVencimento: dados.parcelamento?.primeiroVencimento ?? null,
         },
       );
-      valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas };
+      valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas, ...tagsBlocos };
     }
 
     // Valida a configuração financeira ANTES de criar o contrato -- não faz sentido

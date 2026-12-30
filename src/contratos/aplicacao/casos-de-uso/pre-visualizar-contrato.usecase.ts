@@ -3,7 +3,7 @@ import { renderizarTags } from '../../../common/tags/renderizar-tags';
 import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
 import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../contadores/aplicacao/portas/contadores-repositorio.port';
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
-import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
+import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas, resolverTagsDeBlocos } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
 import { ObterValorPlanoAtivoService } from './obter-valor-plano-ativo.service';
 
@@ -64,9 +64,10 @@ export class PreVisualizarContratoUseCase {
       resolverDadosEmpresaParaTags(empresa, contadorEmissor),
       { valorTotal: valorTotalEfetivo, quantidadeParcelas: dados.quantidadeParcelas, modo: dados.modo ?? null, primeiroVencimento: dados.primeiroVencimento ?? null },
     );
+    const tagsBlocos = resolverTagsDeBlocos(await this.repositorio.listarBlocosPorEmpresa(dados.empresaId));
 
     // Tag automática sempre vence uma manual de mesmo nome -- ver comentário em resolverTagsAutomaticas.
-    const valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas };
+    const valoresTags = { ...dados.valoresTagsManuais, ...tagsAutomaticas, ...tagsBlocos };
 
     return {
       conteudoRenderizado: renderizarTags(modelo.conteudoTemplate, valoresTags),

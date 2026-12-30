@@ -8,7 +8,7 @@ import { CONTADORES_REPOSITORIO, ContadoresRepositorioPort } from '../../../cont
 import { EMPRESAS_REPOSITORIO, EmpresasRepositorioPort } from '../../../empresas/aplicacao/portas/empresas-repositorio.port';
 import { podeEditarConteudo } from '../../dominio/contrato';
 import { renderizarTags } from '../../../common/tags/renderizar-tags';
-import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas } from '../../dominio/contrato';
+import { resolverDadosEmpresaParaTags, resolverTagsAutomaticas, resolverTagsDeBlocos } from '../../dominio/contrato';
 import { CONTRATOS_REPOSITORIO, ContratoGerado, ContratosRepositorioPort } from '../portas/contratos-repositorio.port';
 import { ObterValorPlanoAtivoService } from './obter-valor-plano-ativo.service';
 import { DadosParcelamentoContrato } from './criar-contrato.usecase';
@@ -87,6 +87,7 @@ export class AtualizarContratoUseCase {
 
     const contadorEmissor = empresa.tipo === 'interna_contador' ? await this.contadores.buscarPorId(empresa.contadorId) : null;
     const dadosEmpresaTags = resolverDadosEmpresaParaTags(empresa, contadorEmissor);
+    const tagsBlocos = resolverTagsDeBlocos(await this.repositorio.listarBlocosPorEmpresa(empresaId));
 
     let nomeContraparte: string;
     let valoresTags: Record<string, string>;
@@ -102,7 +103,7 @@ export class AtualizarContratoUseCase {
 
     if (cliente) {
       nomeContraparte = cliente.nome;
-      valoresTags = { ...dados.valoresTagsManuais, ...resolverTagsAutomaticas(cliente, dadosEmpresaTags, financeiroParaTags) };
+      valoresTags = { ...dados.valoresTagsManuais, ...resolverTagsAutomaticas(cliente, dadosEmpresaTags, financeiroParaTags), ...tagsBlocos };
     } else {
       const empresaContraparte = await this.empresas.buscarPorId(dados.empresaContraparteId!);
       if (!empresaContraparte) {
@@ -116,6 +117,7 @@ export class AtualizarContratoUseCase {
           dadosEmpresaTags,
           financeiroParaTags,
         ),
+        ...tagsBlocos,
       };
     }
 

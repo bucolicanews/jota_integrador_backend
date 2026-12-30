@@ -18,6 +18,28 @@ export function podeGerarLinkAssinatura(status: StatusContrato): boolean {
   return status === 'rascunho' || status === 'pendente_assinatura';
 }
 
+/**
+ * Bloco reutilizável (`BlocoContrato`) vira tag automática `BLOCO_<id>` -- ao contrário de
+ * "Inserir bloco" no editor (cola o texto uma vez, fixo), essa tag é resolvida de novo a
+ * cada geração/pré-visualização: editar o bloco depois muda o texto em TODO modelo que
+ * referencia `{{BLOCO_<id>}}`, sem precisar reabrir e colar de novo em cada um. Usa `id`
+ * (nunca o título) porque é o único identificador estável -- renomear o bloco não quebra
+ * os modelos que já o referenciam.
+ */
+/**
+ * `BLOCO_<id>` precisa do `id` sem hífen e em maiúsculo -- o regex de `renderizarTags`
+ * (common/tags/renderizar-tags.ts) só casa `[A-Z0-9_]+` (maiúsculo/dígito/underscore,
+ * mesmo padrão de TAGS_SISTEMA). UUID cru (minúsculo, com hífen) nunca bateria, a tag
+ * ficaria sempre literal mesmo com o bloco existindo -- bug real, não só na prévia.
+ */
+export function tagDeBloco(blocoId: string): string {
+  return `BLOCO_${blocoId.replace(/-/g, '').toUpperCase()}`;
+}
+
+export function resolverTagsDeBlocos(blocos: Array<{ id: string; conteudo: string }>): Record<string, string> {
+  return Object.fromEntries(blocos.map((bloco) => [tagDeBloco(bloco.id), bloco.conteudo]));
+}
+
 /** Só pendente_assinatura pode ser assinado -- rascunho precisa virar pendente_assinatura antes (gerar o link já faz essa transição). */
 export function podeAssinar(status: StatusContrato): boolean {
   return status === 'pendente_assinatura';

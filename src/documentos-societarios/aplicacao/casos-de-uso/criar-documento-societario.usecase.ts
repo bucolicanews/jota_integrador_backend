@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { renderizarTags } from '../../../common/tags/renderizar-tags';
 import { CLIENTES_REPOSITORIO, ClientesRepositorioPort } from '../../../clientes/aplicacao/portas/clientes-repositorio.port';
+import { resolverTagsDeBlocos } from '../../dominio/documento-societario';
 import { DOCUMENTOS_SOCIETARIOS_REPOSITORIO, DocumentosSocietariosRepositorioPort, DocumentoSocietarioGerado } from '../portas/documentos-societarios-repositorio.port';
 
 export interface DadosCriarDocumentoSocietario {
@@ -34,14 +35,18 @@ export class CriarDocumentoSocietarioUseCase {
       }
     }
 
-    const conteudoRenderizado = renderizarTags(modelo.conteudoTemplate, dados.valoresTags);
+    // Tag automática (bloco) sempre vence uma manual de mesmo nome -- mesmo critério de
+    // resolverTagsAutomaticas em contratos/dominio/contrato.ts.
+    const tagsBlocos = resolverTagsDeBlocos(await this.repositorio.listarBlocosPorEmpresa(dados.empresaId));
+    const valoresTags = { ...dados.valoresTags, ...tagsBlocos };
+    const conteudoRenderizado = renderizarTags(modelo.conteudoTemplate, valoresTags);
 
     return this.repositorio.criarDocumento({
       empresaId: dados.empresaId,
       modeloId: dados.modeloId,
       clienteId: dados.clienteId,
       titulo: dados.titulo,
-      valoresTags: dados.valoresTags,
+      valoresTags,
       conteudoRenderizado,
       dataRegistro: dados.dataRegistro,
       criadoPor: dados.criadoPor,

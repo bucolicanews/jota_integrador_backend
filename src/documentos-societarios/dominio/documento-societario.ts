@@ -17,3 +17,12 @@ export function podeArquivar(status: StatusDocumentoSocietario): boolean {
 export function podeFinalizar(status: StatusDocumentoSocietario): boolean {
   return status === 'rascunho';
 }
+
+/** Mesmo conceito de tagDeBloco/resolverTagsDeBlocos (contratos/dominio/contrato.ts) -- duplicado de propósito, módulos independentes. */
+export function tagDeBloco(blocoId: string): string {
+  return `BLOCO_${blocoId.replace(/-/g, '').toUpperCase()}`;
+}
+
+export function resolverTagsDeBlocos(blocos: Array<{ id: string; conteudo: string }>): Record<string, string> {
+  return Object.fromEntries(blocos.map((bloco) => [tagDeBloco(bloco.id), bloco.conteudo]));
+}
