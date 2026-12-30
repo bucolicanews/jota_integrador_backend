@@ -7,7 +7,10 @@ import { CONTRATOS_REPOSITORIO, ContratosRepositorioPort } from '../portas/contr
 export interface DadosAssinarContratoPublico {
   token: string;
   nome: string;
-  selfie: { nomeOriginal: string; buffer: Buffer; contentType: string };
+  /** Concordância explícita ("estou ciente e concordo") -- assinatura simples, sem selfie. */
+  concordo: boolean;
+  /** Ausente/null = assinatura simples (nome + concordo). Presente = modo selfie (legado). */
+  selfie?: { nomeOriginal: string; buffer: Buffer; contentType: string } | null;
 }
 
 /**
@@ -34,8 +37,13 @@ export class AssinarContratoPublicoUseCase {
     if (!dados.nome.trim()) {
       throw new BadRequestException('Nome é obrigatório para assinar');
     }
+    if (!dados.concordo) {
+      throw new BadRequestException('É preciso declarar ciência e concordância com os termos do contrato');
+    }
 
-    const ref = await this.storage.armazenar(contrato.empresaId, contrato.id, dados.selfie.nomeOriginal, dados.selfie.buffer, dados.selfie.contentType);
+    const ref = dados.selfie
+      ? await this.storage.armazenar(contrato.empresaId, contrato.id, dados.selfie.nomeOriginal, dados.selfie.buffer, dados.selfie.contentType)
+      : null;
 
     await this.repositorio.registrarAssinatura(contrato.id, { assinaturaNome: dados.nome.trim(), assinaturaSelfieRef: ref });
 
@@ -44,7 +52,7 @@ export class AssinarContratoPublicoUseCase {
       empresaId: contrato.empresaId,
       acao: 'ASSINAR_CONTRATO_PUBLICO',
       recurso: `contratos:${contrato.id}`,
-      dadosNovos: { assinaturaNome: dados.nome.trim() },
+      dadosNovos: { assinaturaNome: dados.nome.trim(), metodo: ref ? 'selfie' : 'simples' },
     });
   }
 }

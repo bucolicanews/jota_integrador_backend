@@ -223,7 +223,8 @@ export interface ContratosRepositorioPort {
   atualizarContrato(id: string, dados: DadosAtualizarContrato): Promise<void>;
   excluirContrato(id: string): Promise<void>;
   marcarStatus(id: string, status: StatusContrato): Promise<void>;
-  registrarAssinatura(id: string, dados: { assinaturaNome: string; assinaturaSelfieRef: string }): Promise<void>;
+  /** `assinaturaSelfieRef` é null na assinatura simples (sem selfie) -- ver AssinarContratoPublicoUseCase. */
+  registrarAssinatura(id: string, dados: { assinaturaNome: string; assinaturaSelfieRef: string | null }): Promise<void>;
 
   criarAditivo(dados: DadosNovoAditivo): Promise<ContratoAditivo>;
   listarAditivosPorContrato(contratoId: string): Promise<ContratoAditivo[]>;

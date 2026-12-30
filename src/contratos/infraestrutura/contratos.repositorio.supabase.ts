@@ -355,7 +355,7 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     if (error) throw new InternalServerErrorException(`Falha ao atualizar status do contrato: ${error.message}`);
   }
 
-  async registrarAssinatura(id: string, dados: { assinaturaNome: string; assinaturaSelfieRef: string }): Promise<void> {
+  async registrarAssinatura(id: string, dados: { assinaturaNome: string; assinaturaSelfieRef: string | null }): Promise<void> {
     const { error } = await this.supabase.admin
       .from('contratos_gerados')
       .update({

@@ -27,24 +27,26 @@ export class AssinaturaPublicaController {
     return this.obterContratoPublico.executar(token);
   }
 
+  // Selfie fica opcional de propósito -- assinatura simples (nome + "estou ciente e
+  // concordo") é o fluxo padrão agora; `selfie` só chega quando algum fluxo legado
+  // ainda manda o arquivo (FileInterceptor aceita o campo ausente sem erro).
   @Post(':token/assinar')
   @UseInterceptors(FileInterceptor('selfie', { storage: memoryStorage(), limits: { fileSize: TAMANHO_MAXIMO_SELFIE } }))
   async assinar(
     @Param('token') token: string,
     @UploadedFile() selfie: Express.Multer.File | undefined,
     @Body('nome') nome: string | undefined,
+    @Body('concordo') concordo: string | undefined,
   ): Promise<{ ok: true }> {
     if (!nome?.trim()) {
       throw new BadRequestException('Nome é obrigatório para assinar');
-    }
-    if (!selfie) {
-      throw new NotFoundException('Selfie (campo "selfie") é obrigatória para assinar');
     }
 
     await this.assinarContratoPublico.executar({
       token,
       nome,
-      selfie: { nomeOriginal: selfie.originalname, buffer: selfie.buffer, contentType: selfie.mimetype },
+      concordo: concordo === 'true' || concordo === '1',
+      selfie: selfie ? { nomeOriginal: selfie.originalname, buffer: selfie.buffer, contentType: selfie.mimetype } : null,
     });
     return { ok: true };
   }
