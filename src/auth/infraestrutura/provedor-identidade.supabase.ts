@@ -31,24 +31,36 @@ export class ProvedorIdentidadeSupabase implements ProvedorIdentidadePort {
 
     const jaExiste =
       error?.code === 'email_exists' || /already.*registered/i.test(error?.message ?? '');
-    if (!jaExiste) {
-      throw new InternalServerErrorException(`Falha ao convidar usuário: ${error?.message}`);
+    if (jaExiste) {
+      // E-mail já existe no provedor -- recupera o id sem reenviar convite. `generateLink`
+      // nunca envia e-mail, só devolve o link/usuário (mesma chamada usada em
+      // gerarLinkAcesso), então é seguro usar aqui só como consulta.
+      const { data: linkData, error: linkError } = await this.supabase.admin.auth.admin.generateLink({
+        type: 'recovery',
+        email,
+      });
+      if (linkError || !linkData?.user) {
+        throw new InternalServerErrorException(
+          `E-mail já cadastrado no provedor, mas falha ao recuperar o id: ${linkError?.message}`,
+        );
+      }
+      return { id: linkData.user.id, jaExistiaNoProvedor: true };
     }
 
-    // E-mail já existe no provedor -- recupera o id sem reenviar convite. `generateLink`
-    // nunca envia e-mail, só devolve o link/usuário (mesma chamada usada em
-    // gerarLinkAcesso), então é seguro usar aqui só como consulta.
+    // Qualquer outra falha no ENVIO do convite (rate limit do provedor de e-mail, SMTP
+    // instável/não configurado) nunca pode derrubar o cadastro inteiro -- o e-mail
+    // automático é melhor-esforço, o link de acesso (CriarUsuarioUseCase.linkAcesso) é a
+    // garantia real de entrada, pra admin/contador mandar na mão (WhatsApp etc).
+    // `generateLink({type:'invite'})` cria a identidade sem depender do envio de e-mail.
     const { data: linkData, error: linkError } = await this.supabase.admin.auth.admin.generateLink({
-      type: 'recovery',
+      type: 'invite',
       email,
     });
     if (linkError || !linkData?.user) {
-      throw new InternalServerErrorException(
-        `E-mail já cadastrado no provedor, mas falha ao recuperar o id: ${linkError?.message}`,
-      );
+      throw new InternalServerErrorException(`Falha ao convidar usuário: ${error?.message}`);
     }
 
-    return { id: linkData.user.id, jaExistiaNoProvedor: true };
+    return { id: linkData.user.id, jaExistiaNoProvedor: false };
   }
 
   async gerarLinkAcesso(email: string): Promise<string> {
