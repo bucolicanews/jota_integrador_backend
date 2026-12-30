@@ -116,6 +116,19 @@ export class CriarCobrancaHonorarioUseCase {
     const comissaoValorCentavos = Math.round(cobranca.comissaoValor * 100);
     const sellerAmountCentavos = valorTotalCentavos - comissaoValorCentavos; // resto fica com o contador, absorve arredondamento
 
+    // PagBank rejeita receiver com amount zerado E rejeita splits com 1 receiver só (ver
+    // memória feedback_pagbank_split_minimo_2_receivers) -- os dois acontecem juntos se a
+    // comissão configurada for 0%. A ordem nasce na conta da PLATAFORMA (token usado pra
+    // criar) -- se sobrar só o receiver do contador, NUNCA dá pra omitir `splits` (100%
+    // cairia na Jota, não no contador, desviando dinheiro de verdade). Bloqueia de
+    // propósito em vez de arriscar isso.
+    if (sellerAmountCentavos <= 0) {
+      throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pro contador receber. Ajuste a comissão antes de criar a cobrança.');
+    }
+    if (comissaoValorCentavos <= 0) {
+      throw new BadRequestException('Comissão da plataforma está configurada em 0% -- criar cobrança com split exige uma comissão maior que zero. Ajuste a configuração antes de criar a cobrança.');
+    }
+
     const params = {
       reference_id: `HONORARIO_${cobranca.id}`,
       valor_centavos: valorTotalCentavos,
@@ -129,12 +142,10 @@ export class CriarCobrancaHonorarioUseCase {
       webhook_url: webhookUrl,
       splits: {
         method: 'FIXED' as const,
-        // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") --
-        // acontece se a comissão configurada for 0%.
         receivers: [
           { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
           { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
-        ].filter((receiver) => receiver.amount.value > 0),
+        ],
       },
     };
 
