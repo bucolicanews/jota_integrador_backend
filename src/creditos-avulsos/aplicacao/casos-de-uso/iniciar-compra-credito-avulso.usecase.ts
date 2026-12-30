@@ -208,6 +208,18 @@ export class IniciarCompraCreditoAvulsoUseCase {
     const platformAmountCentavos = Math.round(platformAmount * 100);
     const sellerAmountCentavos = valorTotalCentavos - platformAmountCentavos;
 
+    // PagBank exige NO MÍNIMO 2 receivers quando `splits` é informado -- um receiver único
+    // só pode vir via AUSÊNCIA do campo, nunca via array de 1 (ver memória
+    // feedback_pagbank_split_minimo_2_receivers). A ordem nasce na conta da PLATAFORMA
+    // (token usado pra criar): se sobrar só o receiver da plataforma (plano sem margem,
+    // venda==custo), omitir é seguro -- o valor já ficaria lá mesmo. Se sobrasse só o do
+    // contador (platformAmount<=0, não deveria acontecer num pacote de verdade), omitir
+    // desviaria 100% pra Jota -- bloqueia em vez de arriscar.
+    if (sellerAmountCentavos > 0 && platformAmountCentavos <= 0) {
+      throw new BadRequestException('Preço do pacote de créditos configurado em 0 -- não sobra nada pra plataforma receber. Ajuste o pacote antes de comprar.');
+    }
+    const omitirSplit = sellerAmountCentavos <= 0;
+
     let resposta: any;
     try {
       resposta = await this.criarOrdem(client, dados, {
@@ -221,15 +233,17 @@ export class IniciarCompraCreditoAvulsoUseCase {
         },
         itens: [{ name: `Créditos SERPRO: ${planoRevenda.nome ?? pacote.nome}`, quantity: 1, unit_amount: valorTotalCentavos }],
         webhook_url: webhookUrl,
-        splits: {
-          method: 'FIXED',
-          // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") --
-          // acontece quando o plano não tem margem (venda == custo).
-          receivers: [
-            { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
-            { account: { id: platformAccountId }, amount: { value: platformAmountCentavos } },
-          ].filter((receiver) => receiver.amount.value > 0),
-        },
+        ...(omitirSplit
+          ? {}
+          : {
+              splits: {
+                method: 'FIXED' as const,
+                receivers: [
+                  { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
+                  { account: { id: platformAccountId }, amount: { value: platformAmountCentavos } },
+                ],
+              },
+            }),
       });
     } catch (erro) {
       await this.pagamentosRepositorio.marcarFalhou(pagamento.id);

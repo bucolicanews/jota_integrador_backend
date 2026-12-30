@@ -199,6 +199,19 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
     const platformAmountCentavos = Math.round(pagamento.platformAmount * 100);
     const sellerAmountCentavos = valorTotalCentavos - platformAmountCentavos;
 
+    // PagBank exige NO MÍNIMO 2 receivers quando `splits` é informado -- um receiver único
+    // só pode vir via AUSÊNCIA do campo, nunca via array de 1 (ver memória
+    // feedback_pagbank_split_minimo_2_receivers). A ordem nasce na conta da PLATAFORMA
+    // (token usado pra criar): se sobrar só o receiver da plataforma (sem margem pro
+    // contador, venda==custo), omitir é seguro -- o valor já ficaria lá mesmo. Se sobrasse
+    // só o do contador (platformAmount<=0, não deveria acontecer num plano de verdade),
+    // omitir desviaria 100% pra Jota -- bloqueia em vez de arriscar.
+    const somenteContadorSobraria = sellerAmountCentavos > 0 && platformAmountCentavos <= 0;
+    if (!pagoPeloContador && somenteContadorSobraria) {
+      throw new BadRequestException('Preço do plano configurado em 0 -- não sobra nada pra plataforma receber. Ajuste o plano antes de cobrar.');
+    }
+    const omitirSplit = pagoPeloContador || sellerAmountCentavos <= 0;
+
     const params = {
       reference_id: `ASSINATURA_${pagamento.id}`,
       valor_centavos: valorTotalCentavos,
@@ -210,15 +223,7 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
       },
       itens: [{ name: `Assinatura: ${plano.nome}`, quantity: 1, unit_amount: valorTotalCentavos }],
       webhook_url: webhookUrl,
-      // Contador pagando pra si mesmo: a ordem já nasce na conta da plataforma (client usa
-      // o token dela) -- sem `splits` o valor fica 100% ali, sem cobrar a própria margem de
-      // revenda. PagBank exige NO MÍNIMO 2 receivers quando `splits` é informado ("At least
-      // two receivers must be informed"), então um receiver único (plataforma) tem que vir
-      // via ausência do campo, nunca via splits de 1 item. Cliente pagando: split de sempre,
-      // contador + plataforma -- mas se o plano não tem margem (venda == custo), sellerAmount
-      // fica 0 e a PagBank rejeita receiver com amount zerado ("must be positive and non-zero"),
-      // daí o filter.
-      ...(pagoPeloContador
+      ...(omitirSplit
         ? {}
         : {
             splits: {
@@ -226,7 +231,7 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
               receivers: [
                 { account: { id: contador.pagbankAccountId as string }, amount: { value: sellerAmountCentavos } },
                 { account: { id: platformAccountId as string }, amount: { value: platformAmountCentavos } },
-              ].filter((receiver) => receiver.amount.value > 0),
+              ],
             },
           }),
     };
