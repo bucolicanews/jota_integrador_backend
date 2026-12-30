@@ -122,6 +122,20 @@ export class GerarLinkPagamentoParcelaUseCase {
     const comissaoValorCentavos = Math.round(link.comissaoValor * 100);
     const sellerAmountCentavos = valorTotalCentavos - comissaoValorCentavos; // resto fica com a empresa, absorve arredondamento
 
+    // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") E
+    // rejeita splits com 1 receiver só ("At least two receivers...", ver memória
+    // feedback_pagbank_split_minimo_2_receivers) -- os dois acontecem juntos se a
+    // comissão configurada for 0%. A ordem nasce na conta da PLATAFORMA (token usado pra
+    // criar, ver PagbankConfigService) -- se sobrar só o receiver da empresa, NUNCA dá
+    // pra simplesmente omitir `splits` (100% cairia na Jota, não na empresa, desviando
+    // dinheiro de verdade). Bloqueia de propósito em vez de arriscar isso.
+    if (sellerAmountCentavos <= 0) {
+      throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pra empresa receber. Ajuste a comissão antes de gerar o link.');
+    }
+    if (comissaoValorCentavos <= 0) {
+      throw new BadRequestException('Comissão da plataforma está configurada em 0% -- gerar link com split exige uma comissão maior que zero. Ajuste a configuração antes de gerar o link.');
+    }
+
     const params = {
       reference_id: `LINK_PARCELA_${link.id}`,
       valor_centavos: valorTotalCentavos,
@@ -135,12 +149,10 @@ export class GerarLinkPagamentoParcelaUseCase {
       webhook_url: webhookUrl,
       splits: {
         method: 'FIXED' as const,
-        // PagBank rejeita receiver com amount zerado ("must be positive and non-zero") --
-        // acontece se a comissão configurada for 0%.
         receivers: [
           { account: { id: empresa.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
           { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
-        ].filter((receiver) => receiver.amount.value > 0),
+        ],
       },
     };
 

@@ -22,6 +22,18 @@ interface ParametrosOrdem {
   splits?: PagBankSplit;
 }
 
+// PagBank rejeita customer.name/item.name com qualquer um destes caracteres ("must not
+// contains any of the characters [...]", erro real em produção -- nome de cliente vindo
+// de consulta de CNPJ às vezes traz "***" (mascaramento de sigilo da Receita Federal) ou
+// outro texto livre (descrição de contrato) pode ter parênteses/aspas sem ninguém notar
+// antes de gerar o link). Sanitiza na fronteira com o provedor -- nunca grava o nome
+// "limpo" de volta no cadastro do cliente, só o que sai pra API.
+const CARACTERES_PROIBIDOS_PAGBANK = /[!@#$%¨*()"”\\|{}[\]<>;]/g;
+
+function sanitizarTextoPagBank(texto: string): string {
+  return texto.replace(CARACTERES_PROIBIDOS_PAGBANK, '').replace(/\s{2,}/g, ' ').trim();
+}
+
 export class PagBankClient {
   private readonly baseUrl: string;
   private readonly token: string;
@@ -64,11 +76,26 @@ export class PagBankClient {
   }
 
   private montarPayload(params: ParametrosOrdem, charge: Record<string, any>): Record<string, any> {
-    if (params.splits) charge.splits = params.splits;
+    // PagBank exige pelo menos 2 receivers em splits -- "At least two receivers..." real
+    // em produção (ver feedback_pagbank_split_minimo_2_receivers na memória). NUNCA decidir
+    // aqui se omite `splits` com 1 receiver só: o pedido nasce na conta de quem criou (token
+    // da plataforma), então omitir manda 100% pra plataforma -- certo só se o receiver que
+    // sobrou FOR a plataforma, errado se for o vendedor (empresa/contador). Essa decisão
+    // depende de saber quem é cada receiver, então é responsabilidade de quem monta
+    // `params.splits` (o usecase), nunca do client -- aqui só valida que não chegou um
+    // array de 1 item por engano (bug silencioso de dinheiro extraviado, não erro de API).
+    if (params.splits) {
+      if (params.splits.receivers.length === 1) {
+        throw new Error(
+          'PagBank: split com 1 receiver só -- quem chamou precisa decidir se omite `splits` (receiver restante é a plataforma) ou bloquear a operação (receiver restante é o vendedor), nunca mandar array de 1.',
+        );
+      }
+      if (params.splits.receivers.length >= 2) charge.splits = params.splits;
+    }
     return {
       reference_id: params.reference_id,
-      customer: params.customer,
-      items: params.itens.map((item, i) => ({ reference_id: `ITEM_${i + 1}`, ...item })),
+      customer: { ...params.customer, name: sanitizarTextoPagBank(params.customer.name) },
+      items: params.itens.map((item, i) => ({ reference_id: `ITEM_${i + 1}`, ...item, name: sanitizarTextoPagBank(item.name) })),
       notification_urls: [params.webhook_url],
       charges: [charge],
     };
