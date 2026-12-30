@@ -49,10 +49,17 @@ interface LinhaEmpresa {
   banco_pagbank_id: string | null;
   conta_contabil_pagbank_id: string | null;
   modulos_liberados: string[];
+  cep: string | null;
+  endereco: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
 }
 
 const COLUNAS_SELECT =
-  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, email, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id, modulos_liberados';
+  'id, contador_id, tipo, tipo_pessoa, razao_social, nome_fantasia, email, cnpj, crc, regime_tributario, apuracao_ibs_cbs_hibrida, modo_acesso_serpro, inscricao_municipal, codigo_municipio, cnae_principal, regime_especial_tributacao, regime_apuracao_simples_nacional, status, bloqueado, pagbank_account_id, banco_pagbank_id, conta_contabil_pagbank_id, modulos_liberados, cep, endereco, numero, complemento, bairro, cidade, estado';
 
 @Injectable()
 export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
@@ -286,6 +293,13 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
     if (dados.cnaePrincipal !== undefined) campos.cnae_principal = dados.cnaePrincipal;
     if (dados.regimeEspecialTributacao !== undefined) campos.regime_especial_tributacao = dados.regimeEspecialTributacao;
     if (dados.regimeApuracaoSimplesNacional !== undefined) campos.regime_apuracao_simples_nacional = dados.regimeApuracaoSimplesNacional;
+    if (dados.cep !== undefined) campos.cep = dados.cep;
+    if (dados.endereco !== undefined) campos.endereco = dados.endereco;
+    if (dados.numero !== undefined) campos.numero = dados.numero;
+    if (dados.complemento !== undefined) campos.complemento = dados.complemento;
+    if (dados.bairro !== undefined) campos.bairro = dados.bairro;
+    if (dados.cidade !== undefined) campos.cidade = dados.cidade;
+    if (dados.estado !== undefined) campos.estado = dados.estado;
 
     const { error } = await this.supabase.admin.from('empresas').update(campos).eq('id', id);
 
@@ -387,6 +401,13 @@ export class EmpresasRepositorioSupabase implements EmpresasRepositorioPort {
       bancoPagbankId: linha.banco_pagbank_id,
       contaContabilPagbankId: linha.conta_contabil_pagbank_id,
       modulosLiberados: linha.modulos_liberados,
+      cep: linha.cep,
+      endereco: linha.endereco,
+      numero: linha.numero,
+      complemento: linha.complemento,
+      bairro: linha.bairro,
+      cidade: linha.cidade,
+      estado: linha.estado,
     };
   }
 

@@ -74,4 +74,14 @@ export class AtualizarEmpresaDto {
   @IsOptional()
   @IsIn(REGIMES_APURACAO_SIMPLES_NACIONAL)
   regimeApuracaoSimplesNacional?: RegimeApuracaoSimplesNacional | null;
+
+  // Endereço cadastral -- usado nas tags EMPRESA_* de contrato/documento societário
+  // (ver resolverDadosEmpresaParaTags, contratos/dominio/contrato.ts).
+  @IsOptional() @IsString() @MaxLength(10) cep?: string | null;
+  @IsOptional() @IsString() @MaxLength(200) endereco?: string | null;
+  @IsOptional() @IsString() @MaxLength(20) numero?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) complemento?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) bairro?: string | null;
+  @IsOptional() @IsString() @MaxLength(100) cidade?: string | null;
+  @IsOptional() @IsString() @MaxLength(2) estado?: string | null;
 }

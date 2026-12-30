@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { validarDocumentoSePresente } from '../../dominio/cliente';
+import { validarDocumentoSePresente, validarSocioSePessoaJuridica } from '../../dominio/cliente';
 import { CLIENTES_REPOSITORIO, Cliente, ClientesRepositorioPort, DadosCliente } from '../portas/clientes-repositorio.port';
 
 @Injectable()
@@ -10,6 +10,10 @@ export class CriarClienteUseCase {
     if (!validarDocumentoSePresente(dados.documento)) {
       throw new BadRequestException('CPF/CNPJ inválido');
     }
-    return this.repositorio.criar(dados);
+    const tipoPessoa = dados.tipoPessoa ?? 'juridica';
+    if (!validarSocioSePessoaJuridica(tipoPessoa, dados.socioNome, dados.socioDocumento)) {
+      throw new BadRequestException('Cliente pessoa jurídica exige nome e CPF do sócio administrador');
+    }
+    return this.repositorio.criar({ ...dados, tipoPessoa });
   }
 }

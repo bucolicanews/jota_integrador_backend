@@ -145,6 +145,13 @@ export class EmpresasController {
       cnaePrincipal: dto.cnaePrincipal,
       regimeEspecialTributacao: dto.regimeEspecialTributacao,
       regimeApuracaoSimplesNacional: dto.regimeApuracaoSimplesNacional,
+      cep: dto.cep,
+      endereco: dto.endereco,
+      numero: dto.numero,
+      complemento: dto.complemento,
+      bairro: dto.bairro,
+      cidade: dto.cidade,
+      estado: dto.estado,
     });
     return { ok: true };
   }
@@ -281,7 +288,7 @@ export class EmpresasController {
 
   /** Contador dono ou usuário da própria empresa (ou plataforma) -- leitura/edição básica. */
   private exigirPosse(usuarioAtual: UsuarioAutenticado, empresa: Empresa): void {
-    if (ehPapelDePlataforma(usuarioAtual.escopo) && empresa.tipo === 'interna_plataforma') {
+    if (ehPapelDePlataforma(usuarioAtual.escopo)) {
       return;
     }
     const ehContadorDono = usuarioAtual.contadorId !== null && usuarioAtual.contadorId === empresa.contadorId;

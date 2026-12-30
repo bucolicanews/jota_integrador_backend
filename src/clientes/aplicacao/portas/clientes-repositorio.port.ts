@@ -1,3 +1,5 @@
+import { TipoPessoaCliente } from '../../dominio/cliente';
+
 export interface Cliente {
   id: string;
   empresaId: string;
@@ -13,6 +15,11 @@ export interface Cliente {
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+  /** 'juridica' é o default (empresa-cliente de verdade, com CNPJ) -- 'fisica' é o tomador PF, sem sócio administrador. */
+  tipoPessoa: TipoPessoaCliente;
+  /** Representante legal exigido quando tipoPessoa='juridica' (ver validarSocioSePessoaJuridica) -- sempre null quando 'fisica'. */
+  socioNome: string | null;
+  socioDocumento: string | null;
   ativo: boolean;
   /** Empresa-tenant com a mesma identidade deste cliente (gravado por "Promover a empresa"/"Virar cliente") -- null se nunca virou tenant. */
   empresaVinculadaId: string | null;
@@ -32,6 +39,9 @@ export interface DadosCliente {
   bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
+  tipoPessoa?: TipoPessoaCliente;
+  socioNome?: string | null;
+  socioDocumento?: string | null;
   empresaVinculadaId?: string | null;
 }
 

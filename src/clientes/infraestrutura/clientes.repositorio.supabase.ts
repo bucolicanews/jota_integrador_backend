@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service';
+import { TipoPessoaCliente } from '../dominio/cliente';
 import { Cliente, ClientesRepositorioPort, DadosCliente } from '../aplicacao/portas/clientes-repositorio.port';
 
 interface Linha {
@@ -17,11 +18,15 @@ interface Linha {
   bairro: string | null;
   cidade: string | null;
   estado: string | null;
+  tipo_pessoa: TipoPessoaCliente;
+  socio_nome: string | null;
+  socio_documento: string | null;
   ativo: boolean;
   empresa_vinculada_id: string | null;
 }
 
-const COLUNAS = 'id, empresa_id, nome, razao_social, documento, email, telefone, cep, endereco, numero, complemento, bairro, cidade, estado, ativo, empresa_vinculada_id';
+const COLUNAS =
+  'id, empresa_id, nome, razao_social, documento, email, telefone, cep, endereco, numero, complemento, bairro, cidade, estado, tipo_pessoa, socio_nome, socio_documento, ativo, empresa_vinculada_id';
 
 @Injectable()
 export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
@@ -44,6 +49,9 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
         bairro: dados.bairro ?? null,
         cidade: dados.cidade ?? null,
         estado: dados.estado ?? null,
+        tipo_pessoa: dados.tipoPessoa ?? 'juridica',
+        socio_nome: dados.socioNome ?? null,
+        socio_documento: dados.socioDocumento ?? null,
         empresa_vinculada_id: dados.empresaVinculadaId ?? null,
       })
       .select(COLUNAS)
@@ -91,6 +99,9 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
     if (dados.bairro !== undefined) campos.bairro = dados.bairro;
     if (dados.cidade !== undefined) campos.cidade = dados.cidade;
     if (dados.estado !== undefined) campos.estado = dados.estado;
+    if (dados.tipoPessoa !== undefined) campos.tipo_pessoa = dados.tipoPessoa;
+    if (dados.socioNome !== undefined) campos.socio_nome = dados.socioNome;
+    if (dados.socioDocumento !== undefined) campos.socio_documento = dados.socioDocumento;
     if (dados.empresaVinculadaId !== undefined) campos.empresa_vinculada_id = dados.empresaVinculadaId;
 
     const { error } = await this.supabase.admin.from('clientes').update(campos).eq('id', id);
@@ -118,6 +129,9 @@ export class ClientesRepositorioSupabase implements ClientesRepositorioPort {
       bairro: linha.bairro,
       cidade: linha.cidade,
       estado: linha.estado,
+      tipoPessoa: linha.tipo_pessoa,
+      socioNome: linha.socio_nome,
+      socioDocumento: linha.socio_documento,
       ativo: linha.ativo,
       empresaVinculadaId: linha.empresa_vinculada_id,
     };

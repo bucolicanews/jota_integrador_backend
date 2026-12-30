@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { validarDocumentoSePresente } from '../../dominio/cliente';
+import { validarDocumentoSePresente, validarSocioSePessoaJuridica } from '../../dominio/cliente';
 import { CLIENTES_REPOSITORIO, ClientesRepositorioPort, DadosCliente } from '../portas/clientes-repositorio.port';
 
 @Injectable()
@@ -14,6 +14,17 @@ export class AtualizarClienteUseCase {
     if (dados.documento !== undefined && !validarDocumentoSePresente(dados.documento)) {
       throw new BadRequestException('CPF/CNPJ inválido');
     }
+
+    const tipoPessoaResultante = dados.tipoPessoa ?? cliente.tipoPessoa;
+    const socioNomeResultante = dados.socioNome !== undefined ? dados.socioNome : cliente.socioNome;
+    const socioDocumentoResultante = dados.socioDocumento !== undefined ? dados.socioDocumento : cliente.socioDocumento;
+    if (
+      (dados.tipoPessoa !== undefined || dados.socioNome !== undefined || dados.socioDocumento !== undefined) &&
+      !validarSocioSePessoaJuridica(tipoPessoaResultante, socioNomeResultante, socioDocumentoResultante)
+    ) {
+      throw new BadRequestException('Cliente pessoa jurídica exige nome e CPF do sócio administrador');
+    }
+
     await this.repositorio.atualizar(id, dados);
   }
 }

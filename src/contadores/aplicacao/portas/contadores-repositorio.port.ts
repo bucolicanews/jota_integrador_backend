@@ -12,6 +12,14 @@ export interface Contador {
   pagbankAccountId: string | null;
   /** Módulos que o escritório PRÓPRIO do contador (empresa interna_contador) pode usar -- nunca afeta empresa-cliente da carteira. */
   modulosLiberados: string[];
+  /** Endereço do escritório -- dado cadastral de verdade usado nas tags EMPRESA_* quando a CONTRATADA de um contrato é a empresa interna_contador deste contador (ver resolverDadosEmpresaParaTags). */
+  cep: string | null;
+  endereco: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
 }
 
 export interface DadosNovoContador {
@@ -25,6 +33,13 @@ export interface DadosAtualizacaoContador {
   nome?: string;
   telefone?: string | null;
   email?: string;
+  cep?: string | null;
+  endereco?: string | null;
+  numero?: string | null;
+  complemento?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 }
 
 export interface ContadoresRepositorioPort {

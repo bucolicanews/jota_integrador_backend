@@ -19,9 +19,17 @@ interface LinhaContador {
   bloqueado: boolean;
   pagbank_account_id: string | null;
   modulos_liberados: string[];
+  cep: string | null;
+  endereco: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
 }
 
-const COLUNAS_SELECT = 'id, nome, cnpj_cpf, email, telefone, tipo, status, bloqueado, pagbank_account_id, modulos_liberados';
+const COLUNAS_SELECT =
+  'id, nome, cnpj_cpf, email, telefone, tipo, status, bloqueado, pagbank_account_id, modulos_liberados, cep, endereco, numero, complemento, bairro, cidade, estado';
 
 @Injectable()
 export class ContadoresRepositorioSupabase implements ContadoresRepositorioPort {
@@ -104,6 +112,13 @@ export class ContadoresRepositorioSupabase implements ContadoresRepositorioPort 
     if (dados.nome !== undefined) campos.nome = dados.nome;
     if (dados.telefone !== undefined) campos.telefone = dados.telefone;
     if (dados.email !== undefined) campos.email = dados.email;
+    if (dados.cep !== undefined) campos.cep = dados.cep;
+    if (dados.endereco !== undefined) campos.endereco = dados.endereco;
+    if (dados.numero !== undefined) campos.numero = dados.numero;
+    if (dados.complemento !== undefined) campos.complemento = dados.complemento;
+    if (dados.bairro !== undefined) campos.bairro = dados.bairro;
+    if (dados.cidade !== undefined) campos.cidade = dados.cidade;
+    if (dados.estado !== undefined) campos.estado = dados.estado;
 
     const { error } = await this.supabase.admin.from('contadores').update(campos).eq('id', id);
 
@@ -267,6 +282,13 @@ export class ContadoresRepositorioSupabase implements ContadoresRepositorioPort 
       bloqueado: linha.bloqueado,
       pagbankAccountId: linha.pagbank_account_id,
       modulosLiberados: linha.modulos_liberados,
+      cep: linha.cep,
+      endereco: linha.endereco,
+      numero: linha.numero,
+      complemento: linha.complemento,
+      bairro: linha.bairro,
+      cidade: linha.cidade,
+      estado: linha.estado,
     };
   }
 }

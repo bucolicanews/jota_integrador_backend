@@ -42,6 +42,14 @@ export interface Empresa {
   contaContabilPagbankId: string | null;
   /** Override aditivo sobre planos.modulos (via assinatura ativa) -- só tem efeito pra empresas tipo='cliente'. Editável só pelo admin, ver empresa_tem_modulo (SQL). */
   modulosLiberados: string[];
+  /** Endereço cadastral -- usado nas tags EMPRESA_* de contrato/documento societário (ver resolverDadosEmpresaParaTags). Pra tipo='interna_contador' esses campos só existem aqui por completude, nunca usados nas tags (prevalece o endereço de `contadores`, dados cadastrais de verdade do escritório). */
+  cep: string | null;
+  endereco: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
 }
 
 export interface DadosNovaEmpresa {
@@ -85,6 +93,13 @@ export interface DadosAtualizacaoEmpresa {
   cnaePrincipal?: string | null;
   regimeEspecialTributacao?: string | null;
   regimeApuracaoSimplesNacional?: string | null;
+  cep?: string | null;
+  endereco?: string | null;
+  numero?: string | null;
+  complemento?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
 }
 
 export interface EmpresasRepositorioPort {

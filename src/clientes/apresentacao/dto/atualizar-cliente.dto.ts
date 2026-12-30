@@ -1,4 +1,5 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { TipoPessoaCliente } from '../../dominio/cliente';
 
 export class AtualizarClienteDto {
   @IsOptional() @MinLength(1) @MaxLength(200) nome?: string;
@@ -13,4 +14,8 @@ export class AtualizarClienteDto {
   @IsOptional() @IsString() @MaxLength(100) bairro?: string;
   @IsOptional() @IsString() @MaxLength(100) cidade?: string;
   @IsOptional() @IsString() @MaxLength(2) estado?: string;
+
+  @IsOptional() @IsIn(['fisica', 'juridica']) tipoPessoa?: TipoPessoaCliente;
+  @IsOptional() @IsString() @MaxLength(200) socioNome?: string;
+  @IsOptional() @IsString() @MaxLength(20) socioDocumento?: string;
 }

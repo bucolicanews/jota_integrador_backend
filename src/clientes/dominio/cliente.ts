@@ -43,3 +43,15 @@ export function validarDocumentoSePresente(valor: string | null | undefined): bo
   if (digitos.length === 14) return validarCnpj(digitos);
   return false;
 }
+
+export type TipoPessoaCliente = 'fisica' | 'juridica';
+
+/** Sócio administrador só faz sentido (e só é exigido) quando o cliente é pessoa jurídica -- PF não tem representante legal pra citar no contrato. */
+export function validarSocioSePessoaJuridica(
+  tipoPessoa: TipoPessoaCliente,
+  socioNome: string | null | undefined,
+  socioDocumento: string | null | undefined,
+): boolean {
+  if (tipoPessoa !== 'juridica') return true;
+  return Boolean(socioNome) && Boolean(socioDocumento) && validarCpf((socioDocumento ?? '').replace(/\D/g, ''));
+}
