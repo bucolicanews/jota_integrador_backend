@@ -95,6 +95,10 @@ export interface ContratoGerado {
   cobrancaBloqueioAutomatico: boolean;
   /** Null = nunca avisado (ou já quitado/renegociado desde o último aviso). */
   avisoInadimplenciaEnviadoEm: string | null;
+  /** Só preenchido por listarContratosPorEmpresa (join pra listagem) -- demais usecases não setam, fica undefined. */
+  clienteNome?: string | null;
+  /** Idem, mas pro caso empresaContraparteId (contrato B2B entre empresas do ecossistema). */
+  empresaContraparteNome?: string | null;
 }
 
 export interface DadosNovoContrato {

@@ -301,7 +301,42 @@ export class ContratosRepositorioSupabase implements ContratosRepositorioPort {
     if (filtro?.status) query = query.eq('status', filtro.status);
     const { data, error } = await query;
     if (error) throw new InternalServerErrorException(`Falha ao listar contratos: ${error.message}`);
-    return (data as LinhaContrato[]).map((linha) => this.mapearContrato(linha));
+    const linhas = data as LinhaContrato[];
+
+    // Join em 2 consultas (nunca por linha) só pra listagem -- clienteId/empresaContraparteId
+    // nunca viraram nome denormalizado na tabela, e a tela de listagem (Contratos.tsx)
+    // precisa mostrar quem é o cliente/contraparte sem abrir cada contrato.
+    const clienteIds = [...new Set(linhas.map((l) => l.cliente_id).filter((id): id is string => Boolean(id)))];
+    const empresaContraparteIds = [...new Set(linhas.map((l) => l.empresa_contraparte_id).filter((id): id is string => Boolean(id)))];
+
+    const [nomesClientes, nomesEmpresas] = await Promise.all([
+      clienteIds.length
+        ? this.supabase.admin
+            .from('clientes')
+            .select('id, nome')
+            .in('id', clienteIds)
+            .then(({ data: d, error: e }) => {
+              if (e) throw new InternalServerErrorException(`Falha ao buscar clientes dos contratos: ${e.message}`);
+              return new Map((d as { id: string; nome: string }[]).map((c) => [c.id, c.nome]));
+            })
+        : Promise.resolve(new Map<string, string>()),
+      empresaContraparteIds.length
+        ? this.supabase.admin
+            .from('empresas')
+            .select('id, razao_social, nome_fantasia')
+            .in('id', empresaContraparteIds)
+            .then(({ data: d, error: e }) => {
+              if (e) throw new InternalServerErrorException(`Falha ao buscar empresas contraparte dos contratos: ${e.message}`);
+              return new Map((d as { id: string; razao_social: string; nome_fantasia: string | null }[]).map((emp) => [emp.id, emp.nome_fantasia ?? emp.razao_social]));
+            })
+        : Promise.resolve(new Map<string, string>()),
+    ]);
+
+    return linhas.map((linha) => ({
+      ...this.mapearContrato(linha),
+      clienteNome: linha.cliente_id ? (nomesClientes.get(linha.cliente_id) ?? null) : null,
+      empresaContraparteNome: linha.empresa_contraparte_id ? (nomesEmpresas.get(linha.empresa_contraparte_id) ?? null) : null,
+    }));
   }
 
   async listarComBloqueioAutomaticoAtivo(): Promise<ContratoGerado[]> {
