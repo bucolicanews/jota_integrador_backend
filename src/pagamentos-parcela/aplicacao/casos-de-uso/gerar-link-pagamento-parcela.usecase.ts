@@ -129,11 +129,20 @@ export class GerarLinkPagamentoParcelaUseCase {
     // criar, ver PagbankConfigService) -- se sobrar só o receiver da empresa, NUNCA dá
     // pra simplesmente omitir `splits` (100% cairia na Jota, não na empresa, desviando
     // dinheiro de verdade). Bloqueia de propósito em vez de arriscar isso.
-    if (sellerAmountCentavos <= 0) {
-      throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pra empresa receber. Ajuste a comissão antes de gerar o link.');
-    }
-    if (comissaoValorCentavos <= 0) {
-      throw new BadRequestException('Comissão da plataforma está configurada em 0% -- gerar link com split exige uma comissão maior que zero. Ajuste a configuração antes de gerar o link.');
+    //
+    // Exceção: quando a empresa credora É a própria Jota (tipo='interna_plataforma'), a
+    // conta PagBank dela já É a mesma conta da plataforma ("Each split receiver must be
+    // informed only once" real em produção -- ACCO_xxx repetido nos dois receivers). Não
+    // tem split de verdade pra fazer: as duas "partes" são a mesma conta, então omitir é
+    // seguro (o dinheiro cai lá de qualquer jeito, não tem terceiro dono nenhum).
+    const mesmaContaPagBank = empresa.pagbankAccountId === platformAccountId;
+    if (!mesmaContaPagBank) {
+      if (sellerAmountCentavos <= 0) {
+        throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pra empresa receber. Ajuste a comissão antes de gerar o link.');
+      }
+      if (comissaoValorCentavos <= 0) {
+        throw new BadRequestException('Comissão da plataforma está configurada em 0% -- gerar link com split exige uma comissão maior que zero. Ajuste a configuração antes de gerar o link.');
+      }
     }
 
     const params = {
@@ -147,13 +156,17 @@ export class GerarLinkPagamentoParcelaUseCase {
       },
       itens: [{ name: `${conta.descricao} -- parcela ${parcela.numeroParcela}`, quantity: 1, unit_amount: valorTotalCentavos }],
       webhook_url: webhookUrl,
-      splits: {
-        method: 'FIXED' as const,
-        receivers: [
-          { account: { id: empresa.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
-          { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
-        ],
-      },
+      ...(mesmaContaPagBank
+        ? {}
+        : {
+            splits: {
+              method: 'FIXED' as const,
+              receivers: [
+                { account: { id: empresa.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
+                { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
+              ],
+            },
+          }),
     };
 
     let resposta: any;

@@ -215,10 +215,14 @@ export class IniciarCompraCreditoAvulsoUseCase {
     // venda==custo), omitir é seguro -- o valor já ficaria lá mesmo. Se sobrasse só o do
     // contador (platformAmount<=0, não deveria acontecer num pacote de verdade), omitir
     // desviaria 100% pra Jota -- bloqueia em vez de arriscar.
-    if (sellerAmountCentavos > 0 && platformAmountCentavos <= 0) {
+    // Exceção: se a conta PagBank do contador É a mesma da plataforma ("Each split
+    // receiver must be informed only once" real em produção), não tem split de verdade --
+    // omitir é seguro (mesma conta, dinheiro cai lá de qualquer jeito).
+    const mesmaContaPagBank = contador.pagbankAccountId === platformAccountId;
+    if (!mesmaContaPagBank && sellerAmountCentavos > 0 && platformAmountCentavos <= 0) {
       throw new BadRequestException('Preço do pacote de créditos configurado em 0 -- não sobra nada pra plataforma receber. Ajuste o pacote antes de comprar.');
     }
-    const omitirSplit = sellerAmountCentavos <= 0;
+    const omitirSplit = sellerAmountCentavos <= 0 || mesmaContaPagBank;
 
     let resposta: any;
     try {

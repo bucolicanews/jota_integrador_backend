@@ -206,11 +206,15 @@ export class IniciarPagamentoAssinaturaCreditosUseCase {
     // contador, venda==custo), omitir é seguro -- o valor já ficaria lá mesmo. Se sobrasse
     // só o do contador (platformAmount<=0, não deveria acontecer num plano de verdade),
     // omitir desviaria 100% pra Jota -- bloqueia em vez de arriscar.
+    // Exceção: se a conta PagBank do contador É a mesma da plataforma ("Each split
+    // receiver must be informed only once" real em produção), não tem split de verdade --
+    // omitir é seguro (mesma conta, dinheiro cai lá de qualquer jeito).
+    const mesmaContaPagBank = contador.pagbankAccountId === platformAccountId;
     const somenteContadorSobraria = sellerAmountCentavos > 0 && platformAmountCentavos <= 0;
-    if (!pagoPeloContador && somenteContadorSobraria) {
+    if (!pagoPeloContador && !mesmaContaPagBank && somenteContadorSobraria) {
       throw new BadRequestException('Preço do plano configurado em 0 -- não sobra nada pra plataforma receber. Ajuste o plano antes de cobrar.');
     }
-    const omitirSplit = pagoPeloContador || sellerAmountCentavos <= 0;
+    const omitirSplit = pagoPeloContador || sellerAmountCentavos <= 0 || mesmaContaPagBank;
 
     const params = {
       reference_id: `ASSINATURA_${pagamento.id}`,

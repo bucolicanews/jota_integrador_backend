@@ -122,11 +122,17 @@ export class CriarCobrancaHonorarioUseCase {
     // criar) -- se sobrar só o receiver do contador, NUNCA dá pra omitir `splits` (100%
     // cairia na Jota, não no contador, desviando dinheiro de verdade). Bloqueia de
     // propósito em vez de arriscar isso.
-    if (sellerAmountCentavos <= 0) {
-      throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pro contador receber. Ajuste a comissão antes de criar a cobrança.');
-    }
-    if (comissaoValorCentavos <= 0) {
-      throw new BadRequestException('Comissão da plataforma está configurada em 0% -- criar cobrança com split exige uma comissão maior que zero. Ajuste a configuração antes de criar a cobrança.');
+    // Exceção: se a conta PagBank do contador É a mesma da plataforma ("Each split
+    // receiver must be informed only once" real em produção), não tem split de verdade --
+    // omitir é seguro (mesma conta, dinheiro cai lá de qualquer jeito).
+    const mesmaContaPagBank = contador.pagbankAccountId === platformAccountId;
+    if (!mesmaContaPagBank) {
+      if (sellerAmountCentavos <= 0) {
+        throw new BadRequestException('Comissão da plataforma configurada em 100% do valor -- não sobra nada pro contador receber. Ajuste a comissão antes de criar a cobrança.');
+      }
+      if (comissaoValorCentavos <= 0) {
+        throw new BadRequestException('Comissão da plataforma está configurada em 0% -- criar cobrança com split exige uma comissão maior que zero. Ajuste a configuração antes de criar a cobrança.');
+      }
     }
 
     const params = {
@@ -140,13 +146,17 @@ export class CriarCobrancaHonorarioUseCase {
       },
       itens: [{ name: `Honorário: ${dados.descricao}`, quantity: 1, unit_amount: valorTotalCentavos }],
       webhook_url: webhookUrl,
-      splits: {
-        method: 'FIXED' as const,
-        receivers: [
-          { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
-          { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
-        ],
-      },
+      ...(mesmaContaPagBank
+        ? {}
+        : {
+            splits: {
+              method: 'FIXED' as const,
+              receivers: [
+                { account: { id: contador.pagbankAccountId }, amount: { value: sellerAmountCentavos } },
+                { account: { id: platformAccountId }, amount: { value: comissaoValorCentavos } },
+              ],
+            },
+          }),
     };
 
     let resposta: any;
