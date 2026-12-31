@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { AtivarAssinaturaManualUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/ativar-assinatura-manual.usecase';
 import { IniciarPagamentoAssinaturaCreditosUseCase } from '../../../assinaturas/aplicacao/casos-de-uso/iniciar-pagamento-assinatura-creditos.usecase';
 import { Assinatura } from '../../../assinaturas/aplicacao/portas/assinaturas-repositorio.port';
@@ -68,8 +68,6 @@ export interface ResultadoCadastrarEmpresaComPlano {
  */
 @Injectable()
 export class CadastrarEmpresaComPlanoUseCase {
-  private readonly logger = new Logger(CadastrarEmpresaComPlanoUseCase.name);
-
   constructor(
     private readonly criarEmpresa: CriarEmpresaUseCase,
     private readonly ativarManual: AtivarAssinaturaManualUseCase,
@@ -143,19 +141,29 @@ export class CadastrarEmpresaComPlanoUseCase {
     return { empresa, assinatura, pagamento, usuario };
   }
 
-  /** Melhor-esforço: nunca derruba a criação da empresa (já concluída nesse ponto) por causa do vínculo cosmético. */
+  /**
+   * NUNCA best-effort -- vínculo engolido em silêncio já causou produção real (cliente
+   * "promovido" com empresa criada e cobrando de verdade, mas clientes.empresa_vinculada_id
+   * ficou null pra sempre sem ninguém notar, até um contrato não gerar a conta a pagar
+   * esperada). Empresa/usuário/assinatura já estão comitados nesse ponto (mesmo risco que
+   * CriarContadorUseCase já aceita entre seus passos) -- mas o vínculo em si é 1 UPDATE
+   * simples numa linha só, não tem motivo legítimo pra falhar fora de bug/posse errada.
+   * Deixa propagar: contador vê o erro na hora e sabe que precisa vincular na mão, em vez
+   * de descobrir semanas depois com um lançamento financeiro faltando.
+   */
   private async vincularClienteOrigem(clienteOrigemId: string, contadorId: string, empresaCriadaId: string): Promise<void> {
-    try {
-      const cliente = await this.clientesRepositorio.obterPorId(clienteOrigemId);
-      if (!cliente) return;
-      const empresaDoCliente = await this.empresasRepositorio.buscarPorId(cliente.empresaId);
-      if (!empresaDoCliente || empresaDoCliente.contadorId !== contadorId) {
-        this.logger.warn(`Cliente ${clienteOrigemId} não pertence ao contador ${contadorId} -- vínculo com a empresa promovida ignorado`);
-        return;
-      }
-      await this.clientesRepositorio.atualizar(clienteOrigemId, { empresaVinculadaId: empresaCriadaId });
-    } catch (erro) {
-      this.logger.error(`Falha ao gravar vínculo cliente->empresa promovida: ${(erro as Error).message}`);
+    const cliente = await this.clientesRepositorio.obterPorId(clienteOrigemId);
+    if (!cliente) {
+      throw new InternalServerErrorException(
+        `Empresa ${empresaCriadaId} criada, mas o cliente de origem ${clienteOrigemId} não foi encontrado -- vincule manualmente em Clientes.`,
+      );
     }
+    const empresaDoCliente = await this.empresasRepositorio.buscarPorId(cliente.empresaId);
+    if (!empresaDoCliente || empresaDoCliente.contadorId !== contadorId) {
+      throw new ForbiddenException(
+        `Empresa ${empresaCriadaId} criada, mas o cliente ${clienteOrigemId} não pertence a este contador -- vínculo recusado, vincule manualmente se for o caso.`,
+      );
+    }
+    await this.clientesRepositorio.atualizar(clienteOrigemId, { empresaVinculadaId: empresaCriadaId });
   }
 }
