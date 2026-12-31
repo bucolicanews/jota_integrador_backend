@@ -1,4 +1,4 @@
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ClientesModule } from '../clientes/clientes.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
@@ -18,7 +18,7 @@ import { ContasAReceberController } from './apresentacao/contas-a-receber.contro
 import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-receber.repositorio.supabase';
 
 @Module({
-  imports: [EmpresasModule, PlanoDeContasModule, forwardRef(() => LancamentosContabeisModule), ClientesModule],
+  imports: [EmpresasModule, PlanoDeContasModule, LancamentosContabeisModule, ClientesModule],
   controllers: [ContasAReceberController],
   providers: [
     { provide: CONTAS_RECEBER_REPOSITORIO, useClass: ContasReceberRepositorioSupabase },

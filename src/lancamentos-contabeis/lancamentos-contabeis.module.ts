@@ -1,5 +1,4 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { ContasAReceberModule } from '../contas-a-receber/contas-a-receber.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { AtualizarLancamentoUseCase } from './aplicacao/casos-de-uso/atualizar-lancamento.usecase';
 import { CriarLancamentoUseCase } from './aplicacao/casos-de-uso/criar-lancamento.usecase';
@@ -12,7 +11,7 @@ import { LancamentosController } from './apresentacao/lancamentos.controller';
 import { LancamentosRepositorioSupabase } from './infraestrutura/lancamentos.repositorio.supabase';
 
 @Module({
-  imports: [forwardRef(() => EmpresasModule), forwardRef(() => ContasAReceberModule)],
+  imports: [forwardRef(() => EmpresasModule)],
   controllers: [LancamentosController],
   providers: [
     { provide: LANCAMENTOS_REPOSITORIO, useClass: LancamentosRepositorioSupabase },
