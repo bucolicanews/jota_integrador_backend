@@ -36,7 +36,7 @@ export class AssinaturaPublicaController {
     @Param('token') token: string,
     @UploadedFile() selfie: Express.Multer.File | undefined,
     @Body('nome') nome: string | undefined,
-    @Body('concordo') concordo: string | undefined,
+    @Body('concordo') concordo: string | boolean | undefined,
   ): Promise<{ ok: true }> {
     if (!nome?.trim()) {
       throw new BadRequestException('Nome é obrigatório para assinar');
@@ -45,7 +45,10 @@ export class AssinaturaPublicaController {
     await this.assinarContratoPublico.executar({
       token,
       nome,
-      concordo: concordo === 'true' || concordo === '1',
+      // Chega boolean de verdade quando o body é JSON (fetch com Content-Type
+      // application/json, caso do fluxo padrão sem selfie) e string quando é multipart
+      // (fluxo legado com selfie, onde FileInterceptor exige multipart/form-data).
+      concordo: concordo === true || concordo === 'true' || concordo === '1',
       selfie: selfie ? { nomeOriginal: selfie.originalname, buffer: selfie.buffer, contentType: selfie.mimetype } : null,
     });
     return { ok: true };
