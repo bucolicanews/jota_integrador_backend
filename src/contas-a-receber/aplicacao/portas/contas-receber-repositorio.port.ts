@@ -86,6 +86,8 @@ export interface ContasReceberRepositorioPort {
   listarPorEmpresa(empresaId: string, filtro?: FiltroContasReceber): Promise<ContaReceber[]>;
   obterPorId(id: string): Promise<ContaReceber | null>;
   cancelar(id: string): Promise<void>;
+  /** Hard delete (cabeçalho+parcelas+recebimentos) -- só chamado pela usecase depois de validar cancelada+sem recebimento. FK de contratos_gerados/contratos_aditivos bloqueia se a conta ainda estiver vinculada. */
+  excluir(id: string): Promise<void>;
   /** Corrige as contas de D/C de uma conta a receber já criada -- usado quando a Configuração de Contratos é corrigida depois que a conta nasceu, pra "Realizar lançamento novamente" lançar na conta certa (sem isso, ficaria preso na conta antiga congelada na criação). */
   atualizarContasContabeis(id: string, contaPatrimonialId: string, contaResultadoId: string): Promise<void>;
   /** Setado uma vez, pelo fluxo "Gerar nota" do módulo de emissão de NFS-e -- nunca sobrescrito depois. */

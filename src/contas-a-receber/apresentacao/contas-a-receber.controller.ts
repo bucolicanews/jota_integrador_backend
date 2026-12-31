@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ExigirPermissao } from '../../auth/apresentacao/decorators/exigir-permissao.decorator';
 import { UsuarioAtual } from '../../auth/apresentacao/decorators/usuario-atual.decorator';
 import { PapeisGuard } from '../../auth/apresentacao/guards/papeis.guard';
@@ -11,6 +11,7 @@ import { temPosseDaEmpresa } from '../../empresas/dominio/empresa';
 import { CancelarContaReceberUseCase } from '../aplicacao/casos-de-uso/cancelar-conta-receber.usecase';
 import { CriarContaReceberUseCase } from '../aplicacao/casos-de-uso/criar-conta-receber.usecase';
 import { EstornarRecebimentoUseCase } from '../aplicacao/casos-de-uso/estornar-recebimento.usecase';
+import { ExcluirContaReceberUseCase } from '../aplicacao/casos-de-uso/excluir-conta-receber.usecase';
 import { ListarContasReceberUseCase } from '../aplicacao/casos-de-uso/listar-contas-receber.usecase';
 import { ListarRecebimentosParcelaUseCase } from '../aplicacao/casos-de-uso/listar-recebimentos-parcela.usecase';
 import { ObterContaReceberUseCase } from '../aplicacao/casos-de-uso/obter-conta-receber.usecase';
@@ -32,6 +33,7 @@ export class ContasAReceberController {
     private readonly listarContasReceber: ListarContasReceberUseCase,
     private readonly obterContaReceber: ObterContaReceberUseCase,
     private readonly cancelarContaReceber: CancelarContaReceberUseCase,
+    private readonly excluirContaReceber: ExcluirContaReceberUseCase,
     private readonly registrarRecebimento: RegistrarRecebimentoUseCase,
     private readonly estornarRecebimento: EstornarRecebimentoUseCase,
     private readonly listarRecebimentosParcela: ListarRecebimentosParcelaUseCase,
@@ -102,6 +104,19 @@ export class ContasAReceberController {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
     this.exigirPosseDeContador(usuarioAtual, empresa);
     await this.cancelarContaReceber.executar(id, empresaId, usuarioAtual.id);
+    return { ok: true };
+  }
+
+  @Delete(':id')
+  @ExigirPermissao('contas_a_receber:excluir')
+  async excluir(
+    @Param('empresaId', ParseUUIDPipe) empresaId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
+  ): Promise<{ ok: true }> {
+    const empresa = await this.buscarEmpresaOuFalhar(empresaId);
+    this.exigirPosseDeContador(usuarioAtual, empresa);
+    await this.excluirContaReceber.executar(id, empresaId, usuarioAtual.id);
     return { ok: true };
   }
 

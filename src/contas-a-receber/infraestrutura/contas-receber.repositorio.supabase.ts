@@ -118,6 +118,37 @@ export class ContasReceberRepositorioSupabase implements ContasReceberRepositori
   async cancelar(id: string): Promise<void> {
     const { error } = await this.supabase.admin.from('contas_receber').update({ cancelada: true }).eq('id', id);
     if (error) throw new InternalServerErrorException(`Falha ao cancelar conta a receber: ${error.message}`);
+
+    // cancelada na conta_receber não propaga sozinho -- parcelas_contas_receber tem sua
+    // própria coluna `cancelada` (ver calcularStatus), sem isso a parcela fica "aberta"
+    // pra sempre mesmo com a conta cabeçalho cancelada (relatórios/fluxo de caixa que leem
+    // parcela direto continuam contando como a receber).
+    const { error: erroParcelas } = await this.supabase.admin.from('parcelas_contas_receber').update({ cancelada: true }).eq('conta_receber_id', id);
+    if (erroParcelas) throw new InternalServerErrorException(`Falha ao cancelar parcelas da conta a receber: ${erroParcelas.message}`);
+  }
+
+  async excluir(id: string): Promise<void> {
+    const { data: parcelas, error: erroBuscarParcelas } = await this.supabase.admin.from('parcelas_contas_receber').select('id').eq('conta_receber_id', id);
+    if (erroBuscarParcelas) throw new InternalServerErrorException(`Falha ao buscar parcelas da conta a receber: ${erroBuscarParcelas.message}`);
+
+    const parcelaIds = (parcelas ?? []).map((p) => (p as { id: string }).id);
+    if (parcelaIds.length > 0) {
+      const { error: erroRecebimentos } = await this.supabase.admin.from('recebimentos_contas_receber').delete().in('parcela_id', parcelaIds);
+      if (erroRecebimentos) throw new InternalServerErrorException(`Falha ao excluir recebimentos da conta a receber: ${erroRecebimentos.message}`);
+
+      const { error: erroParcelas } = await this.supabase.admin.from('parcelas_contas_receber').delete().eq('conta_receber_id', id);
+      if (erroParcelas) throw new InternalServerErrorException(`Falha ao excluir parcelas da conta a receber: ${erroParcelas.message}`);
+    }
+
+    const { error } = await this.supabase.admin.from('contas_receber').delete().eq('id', id);
+    if (error) {
+      // 23503 = FK contratos_gerados.conta_receber_id (ou contratos_aditivos) -- conta ainda
+      // vinculada a um contrato, desvincule/exclua o contrato antes.
+      if ((error as { code?: string }).code === '23503') {
+        throw new BadRequestException('Conta a receber ainda vinculada a um contrato -- desvincule o contrato antes de excluir.');
+      }
+      throw new InternalServerErrorException(`Falha ao excluir conta a receber: ${error.message}`);
+    }
   }
 
   async vincularNotaFiscalEmitida(id: string, notaFiscalEmitidaId: string): Promise<void> {

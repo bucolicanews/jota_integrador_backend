@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { ClientesModule } from '../clientes/clientes.module';
 import { EmpresasModule } from '../empresas/empresas.module';
 import { LancamentosContabeisModule } from '../lancamentos-contabeis/lancamentos-contabeis.module';
@@ -6,6 +6,7 @@ import { PlanoDeContasModule } from '../plano-de-contas/plano-de-contas.module';
 import { CancelarContaReceberUseCase } from './aplicacao/casos-de-uso/cancelar-conta-receber.usecase';
 import { CriarContaReceberUseCase } from './aplicacao/casos-de-uso/criar-conta-receber.usecase';
 import { EstornarRecebimentoUseCase } from './aplicacao/casos-de-uso/estornar-recebimento.usecase';
+import { ExcluirContaReceberUseCase } from './aplicacao/casos-de-uso/excluir-conta-receber.usecase';
 import { ListarContasReceberUseCase } from './aplicacao/casos-de-uso/listar-contas-receber.usecase';
 import { ListarRecebimentosParcelaUseCase } from './aplicacao/casos-de-uso/listar-recebimentos-parcela.usecase';
 import { ObterContaReceberUseCase } from './aplicacao/casos-de-uso/obter-conta-receber.usecase';
@@ -17,7 +18,7 @@ import { ContasAReceberController } from './apresentacao/contas-a-receber.contro
 import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-receber.repositorio.supabase';
 
 @Module({
-  imports: [EmpresasModule, PlanoDeContasModule, LancamentosContabeisModule, ClientesModule],
+  imports: [EmpresasModule, PlanoDeContasModule, forwardRef(() => LancamentosContabeisModule), ClientesModule],
   controllers: [ContasAReceberController],
   providers: [
     { provide: CONTAS_RECEBER_REPOSITORIO, useClass: ContasReceberRepositorioSupabase },
@@ -25,6 +26,7 @@ import { ContasReceberRepositorioSupabase } from './infraestrutura/contas-recebe
     ListarContasReceberUseCase,
     ObterContaReceberUseCase,
     CancelarContaReceberUseCase,
+    ExcluirContaReceberUseCase,
     RegistrarRecebimentoUseCase,
     EstornarRecebimentoUseCase,
     ListarRecebimentosParcelaUseCase,
