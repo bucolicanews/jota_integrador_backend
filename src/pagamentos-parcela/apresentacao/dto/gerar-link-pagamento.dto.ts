@@ -1,16 +1,4 @@
-import { IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
-
-export class GerarLinkPagamentoDto {
-  @IsIn(['pix', 'cartao'])
-  metodo!: 'pix' | 'cartao';
-
-  /** Obrigatório quando metodo='cartao' -- PagSeguro.encryptCard() no navegador, nunca número/CVV em texto puro. */
-  @IsOptional()
-  @IsString()
-  cardEncrypted?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  installments?: number;
-}
+// Nasce vazio de propósito -- gerar o link não escolhe método nem recebe dados de
+// cartão mais, isso acontece na página pública (/pagar/:token) quando o cliente abre o
+// link, não na hora de gerá-lo (ver GerarLinkPagamentoParcelaUseCase).
+export class GerarLinkPagamentoDto {}

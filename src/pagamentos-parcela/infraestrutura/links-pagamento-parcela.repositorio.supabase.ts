@@ -16,7 +16,8 @@ interface LinhaLinkPagamento {
   valor: number;
   comissao_pct: number;
   comissao_valor: number;
-  metodo: 'pix' | 'cartao';
+  metodo: 'pix' | 'cartao' | null;
+  token_pagamento: string;
   pagbank_order_id: string | null;
   pagbank_charge_id: string | null;
   pix_code: string | null;
@@ -29,7 +30,7 @@ interface LinhaLinkPagamento {
 }
 
 const COLUNAS_SELECT =
-  'id, parcela_id, empresa_id, cliente_id, valor, comissao_pct, comissao_valor, metodo, pagbank_order_id, pagbank_charge_id, pix_code, pix_qr_url, recebimento_id, status, criado_por, criado_em, pago_em';
+  'id, parcela_id, empresa_id, cliente_id, valor, comissao_pct, comissao_valor, metodo, token_pagamento, pagbank_order_id, pagbank_charge_id, pix_code, pix_qr_url, recebimento_id, status, criado_por, criado_em, pago_em';
 
 @Injectable()
 export class LinksPagamentoParcelaRepositorioSupabase implements LinksPagamentoParcelaRepositorioPort {
@@ -46,7 +47,6 @@ export class LinksPagamentoParcelaRepositorioSupabase implements LinksPagamentoP
         empresa_id: dados.empresaId,
         cliente_id: dados.clienteId,
         valor: dados.valor,
-        metodo: dados.metodo,
         criado_por: dados.criadoPor,
       })
       .select(COLUNAS_SELECT)
@@ -67,6 +67,19 @@ export class LinksPagamentoParcelaRepositorioSupabase implements LinksPagamentoP
 
     if (error) {
       throw new InternalServerErrorException(`Falha ao buscar link de pagamento: ${error.message}`);
+    }
+    return data ? this.mapear(data as LinhaLinkPagamento) : null;
+  }
+
+  async buscarPorToken(token: string): Promise<LinkPagamentoParcela | null> {
+    const { data, error } = await this.supabase.admin
+      .from('links_pagamento_parcela')
+      .select(COLUNAS_SELECT)
+      .eq('token_pagamento', token)
+      .maybeSingle();
+
+    if (error) {
+      throw new InternalServerErrorException(`Falha ao buscar link de pagamento por token: ${error.message}`);
     }
     return data ? this.mapear(data as LinhaLinkPagamento) : null;
   }
@@ -97,10 +110,13 @@ export class LinksPagamentoParcelaRepositorioSupabase implements LinksPagamentoP
     return (data as LinhaLinkPagamento[]).map((linha) => this.mapear(linha));
   }
 
-  async definirDadosPix(id: string, dados: { pagbankOrderId: string; pixCode: string | null; pixQrUrl: string | null }): Promise<void> {
+  async definirMetodoEDadosPix(
+    id: string,
+    dados: { metodo: 'pix' | 'cartao'; pagbankOrderId: string; pixCode: string | null; pixQrUrl: string | null },
+  ): Promise<void> {
     const { error } = await this.supabase.admin
       .from('links_pagamento_parcela')
-      .update({ pagbank_order_id: dados.pagbankOrderId, pix_code: dados.pixCode, pix_qr_url: dados.pixQrUrl })
+      .update({ metodo: dados.metodo, pagbank_order_id: dados.pagbankOrderId, pix_code: dados.pixCode, pix_qr_url: dados.pixQrUrl })
       .eq('id', id);
 
     if (error) {
@@ -142,6 +158,7 @@ export class LinksPagamentoParcelaRepositorioSupabase implements LinksPagamentoP
       comissaoPct: Number(linha.comissao_pct),
       comissaoValor: Number(linha.comissao_valor),
       metodo: linha.metodo,
+      tokenPagamento: linha.token_pagamento,
       pagbankOrderId: linha.pagbank_order_id,
       pagbankChargeId: linha.pagbank_charge_id,
       pixCode: linha.pix_code,

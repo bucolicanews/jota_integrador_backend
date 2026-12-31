@@ -32,7 +32,7 @@ export class LinkPagamentoParcelaController {
   async gerar(
     @Param('empresaId', ParseUUIDPipe) empresaId: string,
     @Param('parcelaId', ParseUUIDPipe) parcelaId: string,
-    @Body() dto: GerarLinkPagamentoDto,
+    @Body() _dto: GerarLinkPagamentoDto,
     @UsuarioAtual() usuarioAtual: UsuarioAutenticado,
   ): Promise<ResultadoGerarLinkPagamento> {
     const empresa = await this.buscarEmpresaOuFalhar(empresaId);
@@ -41,9 +41,6 @@ export class LinkPagamentoParcelaController {
     return this.gerarLink.executar({
       empresaId,
       parcelaId,
-      metodo: dto.metodo,
-      cardEncrypted: dto.cardEncrypted,
-      installments: dto.installments,
       criadoPor: usuarioAtual.id,
     });
   }
